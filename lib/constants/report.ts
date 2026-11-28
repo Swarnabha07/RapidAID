@@ -146,7 +146,7 @@ export const INITIAL_TRAIL = {
 export const SERVER_FALLBACK_NOTE = "Submitted via server fallback";
 
 // ---------------------------------------------------------------------------
-// Escalation policy (consumed by the T6 sweep and the Escalation Watch UI; not used before T6)
+// Escalation policy (T6: consumed by the sweep and the Escalation Watch UI)
 // ---------------------------------------------------------------------------
 
 export const ESCALATION_POLICY = {
@@ -156,3 +156,107 @@ export const ESCALATION_POLICY = {
   /** Interval of the scheduled / on-demand sweep. */
   sweepIntervalMinutes: 5,
 } as const;
+
+/**
+ * Minutes after `createdAt` at which an unacknowledged report of this urgency is escalated
+ * automatically, or null when the urgency is not subject to automatic escalation (normal).
+ */
+export function escalationThresholdMinutes(urgency: string | null | undefined): number | null {
+  if (urgency === "critical") return ESCALATION_POLICY.criticalAfterMinutes;
+  if (urgency === "high") return ESCALATION_POLICY.highAfterMinutes;
+  return null;
+}
+
+/** Display/derivation constants for the Escalation Watch (never used to change data). */
+export const WATCH_POLICY = {
+  /** A report is "approaching" its threshold from this fraction of it onwards. */
+  approachingFraction: 0.8,
+  /**
+   * Minutes after the threshold before an unescalated report counts as overdue / potentially
+   * delayed: by then at least one sweep interval has elapsed, so the sweep should have run.
+   */
+  overdueGraceMinutes: ESCALATION_POLICY.sweepIntervalMinutes,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Duplicate processing policy (T6)
+// ---------------------------------------------------------------------------
+
+export const DEDUPE_POLICY = {
+  /** A primary must be at most this many minutes older than the new report. */
+  windowMinutes: 30,
+  /** ...and at most this far away (Haversine, kilometres). */
+  radiusKm: 0.5,
+  /** Same-category reports examined per new report. More than this = truncated scan = human review. */
+  scanLimit: 100,
+  /** Reports processed per sweep run (the rest wait for the next run). */
+  batchLimit: 50,
+  /** Page size when scanning for unprocessed reports. */
+  pageSize: 100,
+  /** Maximum pages scanned per run. */
+  maxPages: 5,
+  /** First run without a watermark only looks this far back (older reports stay unprocessed). */
+  initialLookbackHours: 24,
+  /** The watermark is re-read with this overlap to tolerate commit-time skew. */
+  watermarkOverlapSeconds: 120,
+  /** Suggested primaries stored on a review item. */
+  maxReviewCandidates: 5,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Sweep (T6): lease, throttle, budget
+// ---------------------------------------------------------------------------
+
+export const SWEEP_POLICY = {
+  /** A run holds the lease for this long at most (a crashed run frees it afterwards). */
+  leaseSeconds: 120,
+  /** Minimum time between two run STARTS, whoever triggers them. */
+  throttleSeconds: 60,
+  /** A run stops starting new work after this many milliseconds (remaining work waits). */
+  runBudgetMs: 40_000,
+  /** Escalation query page size and page cap per urgency (bounded reads). */
+  escalationPageSize: 50,
+  escalationMaxPages: 4,
+  /** The dashboard backup trigger interval. */
+  dashboardIntervalMs: ESCALATION_POLICY.sweepIntervalMinutes * 60_000,
+  /** Minimum length of CRON_SECRET; a shorter or missing secret disables the route. */
+  minSecretLength: 32,
+} as const;
+
+/** Identity recorded for automatic (non-human) actions. */
+export const SYSTEM_ACTORS = {
+  escalation: {
+    uid: "system_timeout",
+    name: "RapidAID escalation policy",
+    role: "system",
+  },
+  dedupe: {
+    uid: "system_dedupe",
+    name: "RapidAID duplicate check",
+    role: "system",
+  },
+} as const;
+
+/** How an escalation happened. Documents escalated before T6 have no type ("unknown"). */
+export const ESCALATION_TYPES = ["auto", "manual"] as const;
+export type EscalationType = (typeof ESCALATION_TYPES)[number];
+
+/** Why a report was sent to human duplicate review. */
+export const DUPLICATE_REVIEW_REASONS = [
+  "ambiguous",
+  "higher_urgency",
+  "truncated_scan",
+  "subject_already_actioned",
+] as const;
+export type DuplicateReviewReason = (typeof DUPLICATE_REVIEW_REASONS)[number];
+
+/** Responder-facing explanation for each review reason (shared by the server and the UI). */
+export const DUPLICATE_REVIEW_REASON_TEXT: Record<DuplicateReviewReason, string> = {
+  ambiguous: "More than one nearby report matches, so it was not linked automatically.",
+  higher_urgency: "This report is more urgent than the nearby report, so it was not linked automatically.",
+  truncated_scan: "Too many nearby reports to check completely, so it was not linked automatically.",
+  subject_already_actioned: "A responder has already acted on this report, so it was not linked automatically.",
+};
+
+export const DUPLICATE_REVIEW_STATES = ["pending", "confirmed", "dismissed", "unlinked"] as const;
+export type DuplicateReviewState = (typeof DUPLICATE_REVIEW_STATES)[number];

@@ -25,7 +25,7 @@ This isn't hybrid AI as an optimization — it's hybrid AI as the actual feature
 | Scenario | What runs | Why |
 |---|---|---|
 | User submits a report with no/poor connectivity | **On-device Gemini Nano 4** classifies category (medical / water / shelter / missing person) and urgency, and translates non-English input, entirely offline | Disaster zones lose connectivity — on-device inference is the only way to triage instantly when it matters most |
-| Report is ambiguous, multi-need, or needs cross-referencing against other reports | **Cloud Gemini** (via Firebase AI Logic's cloud fallback) handles deeper reasoning: splitting multi-need reports, deduplicating near-identical reports from the same area, generating structured summaries for responders | On-device models can't reason across many reports or handle highly ambiguous input — this is where cloud depth is genuinely needed |
+| Report is ambiguous, multi-need, or needs cross-referencing against other reports | **Cloud Gemini** (via Firebase AI Logic's cloud fallback) handles deeper reasoning: splitting multi-need reports, generating structured summaries for responders (planned; duplicate linking is currently rule-based server processing, not Gemini) | On-device models can't reason across many reports or handle highly ambiguous input — this is where cloud depth is genuinely needed |
 | Every report | Tagged with a visible **⚡ instant (on-device)** or **☁ cloud-enhanced** badge in the UI | Makes the hybrid architecture visible to the user and to judges, not just working invisibly in the background |
 
 Firebase AI Logic is called directly in the client (Web SDK) for on-device inference, with automatic cloud fallback configured through the same SDK when on-device confidence is low or the device doesn't support local inference.
@@ -45,11 +45,11 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 ### Medical Dashboard
 - Live, urgency-sorted queue of medical-category reports
 - Mark reports in-progress / resolved
-- **Auto-escalation** — a critical case left unresolved past a set time window automatically bumps priority and/or flags to the Rescue dashboard
+- **Auto-escalation** — a critical case left unresolved past a set time window automatically bumps priority (critical after 10 minutes, high after 20 minutes without acknowledgement; high becomes critical) and is recorded in the audit trail
 
 ### Rescue / Coordination Dashboard
 - Live, urgency-sorted queue of shelter, rescue, and missing-person reports
-- Cloud Gemini merges duplicate/near-duplicate reports from the same incident
+- Likely duplicates (same category, within 30 minutes and 0.5 km) are linked by the server only when unambiguous, grouped under their primary report with a counter and a "Show all" option; uncertain cases go to human review; SOS reports are never linked
 - Mark reports in-progress / resolved
 - Same auto-escalation logic as the Medical dashboard
 - Push disaster alerts out to the User app's notification feed
@@ -102,7 +102,7 @@ Feed      Dashboard  Dashboard
 | Security | Firebase App Check |
 | Offline / PWA | next-pwa (service worker, offline caching) |
 | Notifications | Firebase Cloud Messaging |
-| Automation | Firebase Cloud Functions (scheduled auto-escalation) |
+| Automation | Next.js server route `/api/system/sweep` (Admin SDK) called by cron-job.org every 5 minutes, with a dashboard backup trigger. Spark plan: no Cloud Functions. |
 | Maps | Leaflet + OpenStreetMap tiles (citizen report location picker and the read-only responder incident maps) |
 | Config | Firebase Remote Config |
 | Hosting | Vercel (frontend), Firebase (backend services) |
@@ -134,5 +134,5 @@ npm run dev
 **Firebase project setup required:**
 1. Create a Firebase project, enable Firestore, Authentication, Cloud Messaging, App Check, and Firebase AI Logic (Gemini Developer API or Vertex AI backend).
 2. Enable App Check with the **reCAPTCHA Enterprise** provider (production domain only) and register a debug token for localhost (open `/ai-check` as an admin, click *Get AI suggestion* once and copy the token from the browser console). Enforce App Check for Firebase AI Logic only, never for Firestore or Authentication.
-3. Stay on the **Spark** plan and the Gemini Developer API free tier (no billing account, no Cloud Functions). Auto-escalation uses Next.js server routes plus an external HTTP cron (T6).
+3. Stay on the **Spark** plan and the Gemini Developer API free tier (no billing account, no Cloud Functions). Auto-escalation and duplicate processing use the Next.js server route `POST /api/system/sweep` plus an external HTTP cron (cron-job.org, `CRON_SECRET`), implemented in T6 (not real-time; needs the escalation index deployed).
 4. Deploy Firestore security rules and indexes from the repo (`firebase deploy --only firestore`).

@@ -5,8 +5,10 @@ import { cn } from "@/lib/utils";
 import type { Incident } from "@/lib/types/incident";
 import { UrgencyPill, StatusLabel } from "@/components/dashboard/status-pills";
 import { agoLabel, isResolved } from "@/lib/utils/responder-view";
+import { buildRows } from "@/lib/utils/duplicate-groups";
+import { LinkedChip, RowBadges, ShowAllToggle } from "@/components/responder/queue-grouping";
 
-const TABS = ["All incidents", "Critical", "High", "Unacknowledged", "In progress", "Resolved"] as const;
+const TABS = ["All incidents", "Critical", "High", "Unacknowledged", "Needs review", "In progress", "Resolved"] as const;
 
 export function IncidentQueue({
   incidents,
@@ -20,6 +22,15 @@ export function IncidentQueue({
   now: number;
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("All incidents");
+  const [showAll, setShowAll] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const toggleExpanded = (id: string) =>
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const filtered = useMemo(() => {
     switch (tab) {
@@ -29,6 +40,8 @@ export function IncidentQueue({
         return incidents.filter((i) => i.urgency === "High");
       case "Unacknowledged":
         return incidents.filter((i) => i.awaitingAcknowledgement && !isResolved(i));
+      case "Needs review":
+        return incidents.filter((i) => i.reviewPending);
       case "In progress":
         return incidents.filter((i) => i.status === "In progress");
       case "Resolved":
@@ -37,6 +50,13 @@ export function IncidentQueue({
         return incidents;
     }
   }, [tab, incidents]);
+
+  // Grouping applies to the DISPLAYED list: a duplicate whose primary is filtered out or not
+  // loaded is shown as a normal row. SOS reports are never grouped.
+  const { rows, collapsedTotal } = useMemo(
+    () => buildRows(filtered, { showAll, expandedIds, selectedId }),
+    [filtered, showAll, expandedIds, selectedId]
+  );
 
   return (
     <div className="rounded-[var(--radius-md)] border border-white/10 bg-ink-raised">
@@ -52,9 +72,10 @@ export function IncidentQueue({
             Review, prioritize and coordinate medical response.
           </p>
         </div>
-        <span className="w-fit text-[12.5px] text-text-inverse-muted">
-          Sorted by urgency, then newest
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <ShowAllToggle showAll={showAll} collapsedTotal={collapsedTotal} onChange={setShowAll} />
+          <span className="w-fit text-[12.5px] text-text-inverse-muted">Sorted by urgency, then newest</span>
+        </div>
       </div>
 
       <div className="scrollbar-thin flex gap-1 overflow-x-auto border-b border-white/10 px-4 pt-2">
@@ -89,7 +110,7 @@ export function IncidentQueue({
             </tr>
           </thead>
           <tbody>
-            {filtered.map((incident) => (
+            {rows.map(({ item: incident, child, linkedLoaded, expanded }) => (
               <tr
                 key={incident.id}
                 onClick={() => onSelect(incident)}
@@ -98,9 +119,18 @@ export function IncidentQueue({
                   selectedId === incident.id ? "bg-brand-blue/10" : "hover:bg-white/5"
                 )}
               >
-                <td className="px-4 py-3">
+                <td className={cn("px-4 py-3", child && "pl-8")}>
                   <p className="font-medium text-white">{incident.id}</p>
                   <p className="text-[12px] text-text-inverse-muted">{incident.category}</p>
+                  <RowBadges reviewPending={incident.reviewPending} linkedTo={incident.isDuplicateOf} />
+                  {linkedLoaded > 0 && (
+                    <LinkedChip
+                      loaded={linkedLoaded}
+                      stored={incident.linkedCount}
+                      expanded={expanded}
+                      onToggle={() => toggleExpanded(incident.id)}
+                    />
+                  )}
                 </td>
                 <td className="px-3 py-3 text-text-inverse-muted">
                   <p className="text-white/80">{incident.location}</p>
@@ -132,7 +162,7 @@ export function IncidentQueue({
         </table>
       </div>
 
-      {filtered.length === 0 && (
+      {rows.length === 0 && (
         <p className="border-t border-white/5 px-4 py-6 text-center text-[13px] text-text-inverse-muted">
           No incidents match this filter.
         </p>
@@ -140,12 +170,13 @@ export function IncidentQueue({
 
       {/* Mobile / tablet cards */}
       <div className="divide-y divide-white/5 lg:hidden">
-        {filtered.map((incident) => (
+        {rows.map(({ item: incident, child, linkedLoaded, expanded }) => (
+          <div key={incident.id}>
           <button
-            key={incident.id}
             onClick={() => onSelect(incident)}
             className={cn(
               "flex w-full flex-col gap-2 p-4 text-left transition-colors",
+              child && "pl-8",
               selectedId === incident.id ? "bg-brand-blue/10" : "hover:bg-white/5"
             )}
           >
@@ -153,6 +184,7 @@ export function IncidentQueue({
               <p className="font-medium text-white">{incident.id}</p>
               <UrgencyPill value={incident.urgency} />
             </div>
+            <RowBadges reviewPending={incident.reviewPending} linkedTo={incident.isDuplicateOf} />
             <p className="text-[13px] text-white/80">{incident.category}</p>
             <p className="text-[12px] text-text-inverse-muted">
               {incident.location} · {incident.zone}
@@ -162,11 +194,24 @@ export function IncidentQueue({
               <StatusLabel value={incident.status} />
             </div>
           </button>
+          {linkedLoaded > 0 && (
+            <div className="px-4 pb-3">
+              <LinkedChip
+                loaded={linkedLoaded}
+                stored={incident.linkedCount}
+                expanded={expanded}
+                onToggle={() => toggleExpanded(incident.id)}
+              />
+            </div>
+          )}
+          </div>
         ))}
       </div>
 
       <div className="border-t border-white/10 px-4 py-3 text-[12px] text-text-inverse-muted">
-        Showing {filtered.length} of {incidents.length} loaded incidents. Urgency is as reported, raised only by a recorded escalation.
+        Showing {rows.length} of {incidents.length} loaded incidents
+        {collapsedTotal > 0 ? ` (${collapsedTotal} linked duplicate${collapsedTotal === 1 ? "" : "s"} grouped under their primary report)` : ""}.
+        Urgency is as reported, raised by a recorded escalation (manual or automatic).
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 import type { Timestamp } from "firebase/firestore";
 import type {
   Incident,
+  ReportLinkFields,
+  EscalationKind,
   IncidentStatus,
   Urgency as MedicalUrgency,
   TimelineEntry as MedicalTimelineEntry,
@@ -104,6 +106,22 @@ export interface Report {
   reviewedBy?: string | null;
   /** Optional, citizen/responder supplied. Written only when provided. */
   accessConditions?: string | null;
+
+  // Server-managed duplicate and escalation fields (T6). All optional: legacy documents lack them.
+  /** "auto" | "manual"; absent on reports escalated before T6 (shown as "unknown"). */
+  escalationType?: "auto" | "manual";
+  /** What duplicate processing decided (audit only). */
+  processingOutcome?: string;
+  /** Who linked this report to its primary. */
+  duplicateLinkedBy?: "auto" | "human" | null;
+  /** Review item created by the server (pending) or the responder's decision. */
+  duplicateReview?: {
+    state?: string;
+    reason?: string | null;
+    candidateIds?: string[];
+  } | null;
+  /** Stored count of reports linked to this one. peopleAffected is NEVER adjusted by links. */
+  linkedReportCount?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +368,30 @@ function actorLabelOf(entry: ReportActivityEntry): string {
   return entry.actorRole === "citizen" || entry.actorRole === "victim" ? "Citizen" : entry.actorRole;
 }
 
+/** Duplicate and escalation facts shared by both UI shapes. Reads only what the document stores. */
+export function mapReportLinkFields(report: Report): ReportLinkFields {
+  const review = report.duplicateReview ?? null;
+  const pending = review?.state === "pending";
+  const kind: EscalationKind | null = report.escalated
+    ? report.escalationType === "auto" || report.escalationType === "manual"
+      ? report.escalationType
+      : "unknown"
+    : null;
+  return {
+    isDuplicateOf: typeof report.isDuplicateOf === "string" && report.isDuplicateOf ? report.isDuplicateOf : null,
+    duplicateLinkedBy:
+      report.duplicateLinkedBy === "auto" || report.duplicateLinkedBy === "human" ? report.duplicateLinkedBy : null,
+    reviewPending: pending,
+    reviewReason: pending && typeof review?.reason === "string" ? review.reason : null,
+    reviewCandidateIds: pending && Array.isArray(review?.candidateIds)
+      ? review.candidateIds.filter((x): x is string => typeof x === "string")
+      : [],
+    linkedCount:
+      typeof report.linkedReportCount === "number" && report.linkedReportCount > 0 ? report.linkedReportCount : 0,
+    escalationKind: kind,
+  };
+}
+
 /** Timeline shared by both dashboards. Built only from what the document records. */
 function buildTimeline(report: Report): MedicalTimelineEntry[] {
   const entry = (
@@ -414,6 +456,7 @@ export function mapReportToMedicalIncident(report: Report): Incident {
     escalated: Boolean(report.escalated),
     escalatedAtMs: toMs(report.escalatedAt),
     isSOS: Boolean(report.isSOS),
+    ...mapReportLinkFields(report),
     lat: validCoordinate(report.location?.lat),
     lng: validCoordinate(report.location?.lng),
     timeline: buildTimeline(report),
@@ -422,7 +465,8 @@ export function mapReportToMedicalIncident(report: Report): Incident {
 
 /**
  * Maps a Firestore Report document to the RescueIncident interface expected by the Rescue Dashboard.
- * Every report stays visible; `isDuplicateOf` is only displayed, never used to hide anything.
+ * The mapper itself never hides anything; grouping of confirmed duplicates is done by the
+ * tested `groupQueue` helper (lib/utils/duplicate-groups.ts) and never applies to SOS reports.
  */
 export function mapReportToRescueIncident(report: Report): RescueIncident {
   const hasUnit = Boolean(report.assignedTeamOrUnit);
@@ -433,6 +477,7 @@ export function mapReportToRescueIncident(report: Report): RescueIncident {
   if (report.isSOS) contextLinks.push("⚡ SOS Emergency Flag");
   if (report.mediaUrl) contextLinks.push("Field attachment");
   if (report.isDuplicateOf) contextLinks.push(`Linked to: ${report.isDuplicateOf}`);
+  if (report.duplicateReview?.state === "pending") contextLinks.push("Possible duplicate: review needed");
 
   return {
     id: report.reportId,
@@ -460,6 +505,7 @@ export function mapReportToRescueIncident(report: Report): RescueIncident {
     escalated: Boolean(report.escalated),
     escalatedAtMs: toMs(report.escalatedAt),
     isSOS: Boolean(report.isSOS),
+    ...mapReportLinkFields(report),
     lat: validCoordinate(report.location?.lat),
     lng: validCoordinate(report.location?.lng),
     timeline: buildTimeline(report),

@@ -44,6 +44,14 @@ import {
 } from "@/lib/utils/responder-view";
 import { performReportAction } from "@/lib/utils/report-action-client";
 import {
+  confirmDuplicatePayload,
+  dismissDuplicatePayload,
+  performDuplicateReview,
+  unlinkDuplicatePayload,
+  type ReviewPayload,
+} from "@/lib/utils/duplicate-review-client";
+import { triggerSweep, type SweepOutcome } from "@/lib/utils/sweep-client";
+import {
   acknowledgePayload,
   assignPayload,
   escalatePayload,
@@ -505,4 +513,41 @@ export async function escalateReportManual(
 /** Resolves a report with a required resolution note. */
 export async function resolveReport(reportId: string, resolutionNote: string): Promise<void> {
   await sendReportAction(reportId, resolvePayload(resolutionNote));
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate review and the sweep backup trigger (T6). Both only send a request; the SERVER
+// validates and writes. No Admin SDK, no secret and no direct report write in the browser.
+// ---------------------------------------------------------------------------
+
+const authDeps = {
+  getToken: async (forceRefresh: boolean) => {
+    const currentUser = auth.currentUser;
+    return currentUser ? currentUser.getIdToken(forceRefresh) : null;
+  },
+  fetchImpl: (input: string, init: RequestInit) => fetch(input, init),
+};
+
+function sendDuplicateReview(reportId: string, payload: ReviewPayload): Promise<void> {
+  return performDuplicateReview(reportId, payload, authDeps);
+}
+
+/** Confirms a suggested duplicate. `primaryId` must be one of the server's suggestions. */
+export async function confirmDuplicate(reportId: string, primaryId?: string): Promise<void> {
+  await sendDuplicateReview(reportId, confirmDuplicatePayload(primaryId));
+}
+
+/** Dismisses a suggestion: the report stays a separate report. */
+export async function dismissDuplicate(reportId: string): Promise<void> {
+  await sendDuplicateReview(reportId, dismissDuplicatePayload());
+}
+
+/** Unlinks a report that was linked (automatically or by a responder) by mistake. */
+export async function unlinkDuplicate(reportId: string): Promise<void> {
+  await sendDuplicateReview(reportId, unlinkDuplicatePayload());
+}
+
+/** Asks the server to run its sweep (dashboard backup). Never throws. */
+export function requestSweep(): Promise<SweepOutcome> {
+  return triggerSweep(authDeps);
 }

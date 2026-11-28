@@ -14,11 +14,13 @@ import type { Incident } from "@/lib/types/incident";
 import { subscribeToMedicalQueue } from "@/lib/firebase/firestore";
 import { useResponderQueue } from "@/lib/hooks/use-responder-queue";
 import { useNow } from "@/lib/hooks/use-now";
+import { useSweepBackup } from "@/lib/hooks/use-sweep-backup";
 import { liveStateOf } from "@/lib/utils/responder-view";
 
 export function MedicalDashboard() {
   const { state, retry } = useResponderQueue<Incident>(subscribeToMedicalQueue);
   const now = useNow();
+  const backup = useSweepBackup();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const incidents = state.items;
@@ -54,14 +56,19 @@ export function MedicalDashboard() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FieldMap incidents={incidents} selected={selected} onSelect={setSelectedId} loaded={ready} />
-                  <EscalationWatch incident={selected} now={now} />
+                  <EscalationWatch incident={selected} incidents={incidents} now={now} fromCache={ready && state.fromCache} backup={backup} />
                 </div>
 
                 <ActivityTrail incidents={incidents} />
               </div>
 
               <div className="lg:col-span-1">
-                {selected && <IncidentDetailPanel key={selected.id} incident={selected} />}
+                {selected && <IncidentDetailPanel
+                    key={selected.id}
+                    incident={selected}
+                    linkedIds={incidents.filter((i) => i.isDuplicateOf === selected.id).map((i) => i.id)}
+                    onSelectReport={setSelectedId}
+                  />}
               </div>
             </div>
           )}

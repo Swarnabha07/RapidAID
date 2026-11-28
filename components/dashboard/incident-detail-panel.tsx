@@ -8,6 +8,7 @@ import { AcknowledgeDialog } from "@/components/dashboard/dialogs/acknowledge-di
 import { AssignTeamDialog } from "@/components/dashboard/dialogs/assign-team-dialog";
 import { EscalateDialog } from "@/components/dashboard/dialogs/escalate-dialog";
 import { ResolveDialog } from "@/components/dashboard/dialogs/resolve-dialog";
+import { DuplicateReviewPanel } from "@/components/responder/duplicate-review-panel";
 import type { Incident } from "@/lib/types/incident";
 import { NO_AI_SUMMARY_LABEL } from "@/lib/types/report";
 
@@ -19,9 +20,14 @@ import { NO_AI_SUMMARY_LABEL } from "@/lib/types/report";
 export function IncidentDetailPanel({
   incident,
   onDeselect,
+  linkedIds = [],
+  onSelectReport,
 }: {
   incident: Incident;
   onDeselect?: () => void;
+  /** Loaded reports linked to this one. */
+  linkedIds?: readonly string[];
+  onSelectReport?: (id: string) => void;
 }) {
   const [dialog, setDialog] = useState<"ack" | "assign" | "escalate" | "resolve" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -122,9 +128,12 @@ export function IncidentDetailPanel({
           <UrgencyPill value={incident.urgency} />
           <span className="text-[12px] text-text-inverse-muted">
             As reported{incident.escalationLevel > 0 ? ` · escalation level ${incident.escalationLevel}` : ""}
+            {incident.escalationKind === "auto" ? " · escalated automatically" : incident.escalationKind === "manual" ? " · escalated manually" : incident.escalationKind === "unknown" ? " · escalated (type not recorded)" : ""}
           </span>
         </div>
       </div>
+
+      <DuplicateReviewPanel incident={incident} loadedLinked={linkedIds} onSelect={onSelectReport} />
 
       <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
         <div>
