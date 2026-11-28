@@ -2,7 +2,7 @@
  * UI shapes for the rescue dashboard. Produced ONLY by lib/types/report.ts from real reports.
  * This file holds no sample data (T5 removed the mock incidents, teams and role views).
  */
-import type { TimelineEntry } from "@/lib/types/incident";
+import type { TimelineEntry, ReportLinkFields } from "@/lib/types/incident";
 
 export type RescueUrgency = "Critical" | "High" | "Normal";
 
@@ -15,7 +15,7 @@ export type RescueStatus =
 
 export type { TimelineEntry };
 
-export interface RescueIncident {
+export interface RescueIncident extends ReportLinkFields {
   id: string;
   title: string;
   location: string;

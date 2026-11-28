@@ -122,8 +122,14 @@ test("firestore.indexes.json matches the queries in the code", () => {
     `${i.collectionGroup}:` + i.fields.map((f) => `${f.fieldPath} ${f.order}`).join(", ");
   const keys = indexes.indexes.map(key);
 
-  // No index may sort on the string field "urgency" (it sorts alphabetically; never queried).
-  assert.ok(indexes.indexes.every((i) => i.fields.every((f) => f.fieldPath !== "urgency")));
+  // "urgency" is a string that sorts alphabetically, so it may only be used as an EQUALITY field
+  // in the T6 escalation index (status, escalated, urgency, createdAt); never as a sort key.
+  const urgencyIndexes = indexes.indexes.filter((i) => i.fields.some((f) => f.fieldPath === "urgency"));
+  assert.equal(urgencyIndexes.length, 1);
+  assert.deepEqual(
+    urgencyIndexes[0].fields.map((f) => f.fieldPath),
+    ["status", "escalated", "urgency", "createdAt"]
+  );
 
   // Existing queries (firestore.ts queues, GET /api/reports, T6 escalation sweep) + T6 dedupe.
   for (const expected of [
@@ -131,9 +137,11 @@ test("firestore.indexes.json matches the queries in the code", () => {
     "reports:userId ASCENDING, createdAt DESCENDING",
     "reports:status ASCENDING, escalated ASCENDING, createdAt ASCENDING",
     "reports:category ASCENDING, createdAt DESCENDING",
+    // T6 automatic escalation sweep (equality on status, escalated, urgency; range on createdAt)
+    "reports:status ASCENDING, escalated ASCENDING, urgency ASCENDING, createdAt ASCENDING",
   ]) {
     assert.ok(keys.includes(expected), `missing index: ${expected}`);
   }
   assert.equal(new Set(keys).size, keys.length, "duplicate index definition");
-  assert.equal(keys.length, 4);
+  assert.equal(keys.length, 5);
 });

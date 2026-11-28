@@ -2,7 +2,7 @@
 
 > Self-contained handover for any future Claude / Codex agent. Read it fully before doing anything.
 > Update it after EVERY implementation iteration: keep earlier decisions, correct anything that became outdated, append progress.
-> Last updated: **2026-11-28, with the T5 (responder actions and dashboards) implementation patch. T1, T2 and T3 are COMPLETED and merged (owner-confirmed). T4 and T5 are implemented in patches and count as complete only after the owner applies, verifies and merges them. T6 (process, dedupe, escalation) is next.**
+> Last updated: **2026-11-28, with the T6 (process/dedupe, automatic escalation, real Escalation Watch) implementation patch. T1-T5 are COMPLETED and merged (owner-confirmed in the T6 prompt; baseline source ZIP previously verified against `58aada4c26e9c1b4f3660791b811da006fcdb28c`). T6 is implemented in a patch (`T6_IMPLEMENTATION.patch`) and counts as complete only after the owner applies, verifies, deploys the index, configures the scheduler and merges it. T7 (alerts) is next; see `T7_HANDOFF.md`.**
 
 ## 0. Handover status at a glance
 
@@ -11,10 +11,12 @@
 | T1 — Security lockdown | **Completed.** Merged into `main` (`bf723f2`). Owner-confirmed Vercel Preview test and Firestore rules emulator run (see section 7). |
 | T2 — Canonical schema | **Completed (owner-confirmed 2026-11-25).** Merged into `main` (PR #5, merge commit `4cf75f0`), pushed, deployed on Vercel; updated Firestore rules and indexes deployed to Firebase; production smoke test passed (existing report/SOS flows work, new reports follow the T2 schema, old reports remain readable). Automated T2 checks the owner reported: TypeScript, 39/39 schema/unit tests, 29/29 rules emulator tests, production build. **T2 is closed: do not reopen or modify it.** |
 | T3 — Hybrid AI + App Check | **Completed (owner-confirmed 2026-11-27).** Merged; Firebase AI Logic, Gemini Developer API, App Check, reCAPTCHA Enterprise and the Vercel production environment are configured; local, production, emulator and CLI checks passed; hybrid AI verified in production. **T3 is closed: do not reopen it.** Section 15 is the T3 record. |
-| T4 — Report intake UI | **Implemented in a patch (2026-11-27; baseline = the owner's supplied `RapidAID-T4-source.zip`, stated to be in sync with GitHub `main`; the commit hash was not verified).** Counts as COMPLETED only after the owner applies it, runs the owner checks in section 16.7, and merges it. Section 16 is the T4 record. |
-| T5 — Responder actions and dashboards | **Implemented in a patch (2026-11-28; baseline = the owner's supplied `RapidAID-T5-source.zip`, stated to be in sync with GitHub `main`; no `.git` in the ZIP, so no commit hash is claimed).** Counts as COMPLETED only after the owner applies it, runs the owner checks in section 20.6, and merges it. It assumes T4 is merged (the ZIP already contained T4). Section 20 is the T5 record. |
-| T6 — Process (dedupe), escalation, real Escalation Watch | **Next.** Starting point: `T6_HANDOFF.md` and section 20.8. |
-| T7 onwards | Pending |
+| T4 — Report intake UI | **Completed and merged (owner-confirmed in the T6 prompt).** *Historical note:* implemented in a patch (2026-11-27; baseline = the owner's supplied `RapidAID-T4-source.zip`, stated to be in sync with GitHub `main`; the commit hash was not verified).** Counts as COMPLETED only after the owner applies it, runs the owner checks in section 16.7, and merges it. Section 16 is the T4 record. |
+| T5 — Responder actions and dashboards | **Completed and merged (owner-confirmed in the T6 prompt).** *Historical note:* implemented in a patch (2026-11-28; baseline = the owner's supplied `RapidAID-T5-source.zip`, stated to be in sync with GitHub `main`; no `.git` in the ZIP, so no commit hash is claimed).** Counts as COMPLETED only after the owner applies it, runs the owner checks in section 20.6, and merges it. It assumes T4 is merged (the ZIP already contained T4). Section 20 is the T5 record. |
+| Admin-auth regression fix ("Jose fix") | **Merged.** `firebase-admin -> jwks-rsa -> jose@6` (ESM-only) crashed with `ERR_REQUIRE_ESM`; fixed by an `overrides` entry pinning `jose` to 5.x inside `jwks-rsa` only; guarded by `tests/security/admin-auth-load.test.ts`. Do not remove the override. |
+| T6 — Process (dedupe), automatic escalation, real Escalation Watch | **Implemented in a patch (2026-11-28), awaiting owner review/apply/verification/merge.** Not merged, not deployed. Owner actions in section 21.9. Section 21 is the T6 record. |
+| T7 — Alerts | **Next.** Starting point: `T7_HANDOFF.md`. |
+| T8 | Pending |
 
 - Baseline for the T3 patch (historical): GitHub `main` at commit **`4cf75f0`** (`Merge pull request #5 from Swarnabha07/feature/t2-canonical-schema`). The supplied source ZIP matched it (compared ignoring CRLF; the ZIP has no `.git` and omits `.env.example`, which exists on `main`).
 - **Anonymous emergency access exists**: see section 9. Preserve it.
@@ -58,7 +60,7 @@ Stack (installed, verified from `package.json` / `node_modules`): Next.js 16.4.6
 NOT installed (README/docs claim them; align docs in T8): Leaflet, shadcn/ui, Framer Motion, next-pwa, Remote Config. There is no `functions/` directory and no PWA manifest/app-shell service worker (only the FCM service worker exists). **No Firebase App Check is initialised anywhere in the code.**
 
 Pages: `/` landing, `/login`, `/home` (citizen, also reachable by anonymous visitors), `/dashboard` (medical, admin), `/rescue` (rescue, admin).
-API routes: `/api/auth/role`, `/api/reports`, `/api/reports/[id]`, `/api/alerts`.
+API routes: `/api/auth/role`, `/api/reports`, `/api/reports/[id]`, `/api/reports/[id]/duplicate` (T6), `/api/system/sweep` (T6), `/api/alerts`.
 Key code: `lib/firebase/{config,auth,firestore,ai,messaging,admin,server-auth}.ts`, `lib/types/*`, `lib/server/report-security.ts` (T1; responder state machine), `lib/constants/report.ts` and `lib/validation/report.ts` (T2; canonical schema and shared validator).
 
 ## 3. Approved decisions and constraints
@@ -115,6 +117,16 @@ Key code: `lib/firebase/{config,auth,firestore,ai,messaging,admin,server-auth}.t
 - **D11:** fake badges and the notification dot were removed; the Live indicator reflects snapshot state; unsupported nav/search/notification controls are visibly disabled.
 - **T5/T6 boundary (owner correction):** NO duplicate hiding, merging or suppression in T5. Every loaded report stays visible; SOS reports are never deduplicated. `isDuplicateOf` is only displayed (rescue context link). A test guards this.
 
+### T6 decisions (owner-approved, 2026-11-28; the earlier planning phase is complete, do not re-plan)
+1. **Scheduler:** cron-job.org (external, free) calling `POST /api/system/sweep` with `Authorization: Bearer <CRON_SECRET>`; the responder dashboards are a BACKUP trigger (about every 5 minutes while mounted, online and visible). No Cloud Functions, Cloud Scheduler, paid infrastructure or Vercel Hobby cron.
+2. **Auto-linking:** only an unambiguous match (exactly one eligible primary AND the new report's urgency not higher than the primary's). Ambiguous matches, higher-urgency reports and truncated scans go to human review.
+3. **Queue:** linked duplicates collapse under the primary with a counter and a Show-all disclosure; never hidden when unsafe; SOS never grouped.
+4. **`peopleAffected`:** never added, subtracted or otherwise modified by links or unlinks; the number of linked reports is shown separately.
+5. **Human review:** confirm, dismiss and unlink, all validated by the server; the client cannot choose an arbitrary primary.
+6. **Firestore:** one new composite index `(status, escalated, urgency, createdAt ASC)`; `firestore.rules` NOT changed.
+7. **One consolidated patch** including the review UI.
+Other defaults kept: one automatic escalation per report, clock = `createdAt`, linked duplicates and resolved primaries excluded, SOS never linked but still eligible for automatic escalation.
+
 ### Audit recommendations (treated as approved unless the owner objects — confirm when each task starts)
 - Escalation (single MVP policy, resolves a documented conflict between the handoff docs): unacknowledged = `status == "received"`; **critical 10 min, high 20 min; 5-minute sweep**; sets `escalated`, `escalatedAt`, `escalationLevel`, high -> critical (weight 3); writes `escalationLog` + activity entry; idempotent via the `escalated` guard. The thresholds now live in `ESCALATION_POLICY` (`lib/constants/report.ts`); T6 must use them and replace the demo thresholds (2/5/10/20) and the non-existent "Medium" level in `escalation-watch.tsx`.
 - SOS with no medical content routes to `rescue`, critical. *(Recommended in the audit; the owner's approval of this specific routing is not separately recorded — reconfirm in T4.)* SOS reports are never auto-merged (rule 17).
@@ -134,10 +146,10 @@ Key code: `lib/firebase/{config,auth,firestore,ai,messaging,admin,server-auth}.t
 | T1 Security lockdown | **Completed; merged into `main`.** Owner-confirmed Preview test + rules emulator run. |
 | T2 Canonical schema, shared constants/types/validators, indexes, truthful mappers | **Completed; merged (`4cf75f0`), deployed, smoke-tested (owner-confirmed).** |
 | T3 Hybrid AI (official InferenceMode) + App Check | **Completed; merged, configured, verified in production (owner-confirmed 2026-11-27)** (section 15) |
-| T4 Report intake UI (text form, Leaflet location picker, optional AI confirmation, non-blocking submit, real sync states) | **Implemented in a patch (2026-11-27); completed after the owner applies, verifies (16.7) and merges it** (section 16) |
-| T5 Responder actions and dashboards (real data only, truthful action feedback, `limit(100)`, shared Leaflet map; summaries deferred) | **Implemented in a patch (2026-11-28); completed after the owner applies, verifies (20.6) and merges it** (section 20) |
-| T6 Process (dedupe) + escalation route/log + real Escalation Watch | **next** |
-| T7 Alerts (create form, citizen feed, geoCells, optional FCM) | pending |
+| T4 Report intake UI (text form, Leaflet location picker, optional AI confirmation, non-blocking submit, real sync states) | **Completed; merged (owner-confirmed)** (section 16) |
+| T5 Responder actions and dashboards (real data only, truthful action feedback, `limit(100)`, shared Leaflet map; summaries deferred) | **Completed; merged (owner-confirmed)** (section 20) |
+| T6 Process (dedupe) + automatic escalation + sweep route + review UI + real Escalation Watch | **Implemented in a patch (2026-11-28); completed after the owner applies, verifies (21.9), deploys the index, sets `CRON_SECRET`, configures cron-job.org and merges it** (section 21) |
+| T7 Alerts (create form, citizen feed, geoCells, optional FCM) | **next** (`T7_HANDOFF.md`) |
 | T8 PWA shell, seed/docs alignment, demo checklist, end-to-end test | pending |
 
 ### Git history relevant to this handover (verified from GitHub, 2026-11-24)
@@ -288,7 +300,7 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 
 
 ### General verification loop for every iteration
-`npm ci` -> `npx tsc --noEmit` -> `npx eslint .` (current baseline after T4: **22 errors / 10 warnings**; must not exceed it, do not add findings) -> `npm run build` (dummy `NEXT_PUBLIC_FIREBASE_*` env if needed) -> `npx --yes tsx --test tests/ai/*.test.ts tests/security/*.test.ts tests/schema/*.test.ts tests/citizen/*.test.ts` (112 tests after T4) plus any new tests -> the rules emulator command whenever `firestore.rules` changes -> `git diff --check`. Report honestly what was NOT run.
+`npm ci` -> `npx tsc --noEmit` -> `npx eslint .` (current baseline: **10 errors / 10 warnings**, unchanged by T6; must not exceed it, do not add findings) -> `npm run build` (dummy `NEXT_PUBLIC_FIREBASE_*` env if needed) -> `npx --yes tsx --test tests/ai/*.test.ts tests/security/*.test.ts tests/schema/*.test.ts tests/citizen/*.test.ts` (112 tests after T4) plus any new tests -> the rules emulator command whenever `firestore.rules` changes -> `git diff --check`. Report honestly what was NOT run.
 
 ## 12. Remaining issues and known limitations
 
@@ -306,6 +318,8 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 - **T3 limits to remember:** on-device Gemini Nano accepts only a few Latin-script languages (declared as English here); Bengali/Hindi/any non-Latin text is routed to cloud deterministically. On-device needs desktop Chrome with enough disk/GPU/RAM and a user-gesture download; phones get cloud or manual only. Confidence is model-estimated and uncalibrated. Free-tier quotas for `gemini-3.5-flash-lite` and Google's free-tier data-use terms were not verifiable; assume report text sent to the cloud on the free tier may be used by Google to improve its products (verify) and keep demo data simulated.
 - Cosmetic: `tests/firestore/firestore.rules.test.mjs` and `firebase.rules-test.json` start with a UTF-8 BOM (left as is).
 - The hackathon submission deadline was never verified — the owner should check Devpost.
+
+- **T6 limits:** see 21.8 (external scheduler dependence, no real-time guarantee, index required, unverified production behaviour, legacy reports older than 24 h are not deduplicated).
 
 ## 13. T2 manual rollout — DONE (owner-confirmed 2026-11-25); kept for history
 
@@ -327,7 +341,7 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 - **Day 5 — Alerts and polish/buffer:** T7 alert form and feed, optional FCM; T8 seed and docs alignment, end-to-end test in desktop Chrome with Nano plus offline mode, demo script. Day 5 is also the buffer.
 - **If days run short, cut in this order:** 1. FCM push. 2. Voice note. 3. PWA shell polish. 4. Summaries beyond critical reports.
 - *(Calendar days are indicative; the hackathon deadline was not verified.)*
-- Phase sequence: T1 Security lockdown (complete) -> T2 Canonical schema (complete) -> T3 Hybrid AI and App Check (complete) -> T4 Report intake UI (implemented in a patch) -> **T5 Responder actions and dashboards (implemented in a patch)** -> T6 Process and escalation (next) -> T6 Process and escalation -> T7 Alerts -> T8 Offline shell and docs.
+- Phase sequence: T1 Security lockdown (complete) -> T2 Canonical schema (complete) -> T3 Hybrid AI and App Check (complete) -> T4 Report intake UI (implemented in a patch) -> T5 Responder actions and dashboards (complete) -> **T6 Process and escalation (implemented in a patch)** -> T7 Alerts (next) -> T8 Offline shell and docs.
 
 ### Iterations — one prompt and one patch each
 **T1 — Security lockdown** — *Completed (section 7).*
@@ -335,7 +349,7 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 **T3 — Hybrid AI and App Check** — *Completed, merged, configured, verified in production (section 15).*
 **T4 — Report intake UI** — *Implemented in a patch (2026-11-27); record in section 16; completed after the owner applies, verifies and merges it. Delivered: full free-text form, Leaflet location picker, optional per-field AI confirmation, non-blocking `submitReport`, real pending/synced/failed states, SOS/Quick Start made non-blocking with unchanged payloads.*
 **T5 — Responder actions and dashboards** — *Implemented in a patch (2026-11-28); record in section 20; completed after the owner applies, verifies and merges it. Delivered: real data only, honest loading/empty/error/offline states, server-rejection feedback in every dialog, `limit(100)` with a truncation notice, one shared read-only Leaflet map, truthful labels and derived panels. Deferred by decision: on-demand AI summaries (20.5). NOT done by design: dedupe/filtering of duplicates (T6).*
-**T6 — Process and escalation** — secure process/dedupe route (same category, <=30 min, <=0.5 km; `processedAt` guard; transaction; atomic `peopleAffected` increment; audit trail; **SOS never auto-merged**; human review for uncertain duplicates); escalation route + auditable `escalationLog` (`type:"auto"`, actor `system_timeout`); real Escalation Watch driven by `ESCALATION_POLICY`; scheduled execution only if a genuine secure free-tier mechanism exists. Depends on T2 (constants, indexes), T5. Any cron route needs a secret and an honest description (Vercel Hobby cron limits were not verified).
+**T6 — Process and escalation** — *Implemented in a patch (2026-11-28); record in section 21; completed after the owner applies, verifies, deploys the index, sets `CRON_SECRET`, configures cron-job.org and merges it. Delivered: server-side duplicate processing (watermark, lease, transactions, human review), automatic escalation with `escalationLog`, `POST /api/system/sweep`, duplicate review route and UI, grouped queues, real Escalation Watch, dashboard backup trigger, one new index.*
 **T7 — Alerts** — alert creation form; citizen feed (Firestore listener on unexpired alerts, works from cache); `geoCells` (coarse cells + exact Haversine, radius cap 25 km); optional FCM; alert writes via `POST /api/alerts`; harden the public GET and caller-supplied `alertId`/`active`. No claim that anyone was notified unless delivery is confirmed.
 **T8 — Offline shell and documentation** — minimal service worker + manifest (no new package; cache only safe static assets; never private API/auth/user responses); update the seed script to the canonical schema (still dev-project-only); correct README/documentation; demo checklist; desktop-Chrome end-to-end run with Nano and offline sync recovery. *T8 is the later offline-shell/PWA and documentation phase; it stays separate from T3 and T4, and PWA polish is on the cut list above.*
 
@@ -582,6 +596,7 @@ Citizen `/home` now has: a **full free-text report form** with a **Leaflet locat
 - Avoid `pkill -f` patterns that can match your own shell command line (this killed a shell once during T1).
 - The sandbox used by previous agents could `npm ci`, run `tsc`, `eslint`, `next build` and `tsx --test`, and could install `firebase-tools`, but could NOT download the Firestore emulator JAR (blocked host) and could read GitHub only through `git clone` (the REST API and the fetch tool were rate-limited).
 - T5 notes: responder UI must stay free of sample data (`tests/responder/no-mock-data.test.ts` guards it, including "no duplicate hiding" until T6); a `next/dynamic` map must live in a Client Component; do not symlink `node_modules` when building in a scratch copy (Turbopack cannot resolve it).
+- T6 notes: the sweep logic is pure + a `SweepStore` abstraction (`lib/server/sweep-store.ts`); test it with `tests/t6/helpers.ts` (`MemoryStore`). Real Firestore transaction behaviour, the deployed index and the cron run were NOT verified by an agent. Keep every client module free of `lib/server/*`, `firebase-admin` and `CRON_SECRET` (`tests/t6/guards.test.ts`). Never log report content in server code.
 - Information in this document that could not be verified is marked as such. If you find a conflict between this file and the repository, record both facts and ask the owner instead of silently choosing.
 
 
@@ -598,7 +613,7 @@ Citizen `/home` now has: a **full free-text report form** with a **Leaflet locat
 
 - **Stack:** Next.js 16.4 (Cache Components enabled; read `AGENTS.md` and `node_modules/next/dist/docs/` before Next code), React 19, Firebase JS SDK 13.3 (`@firebase/ai` 3.1, `@firebase/app-check` 0.13), Firebase Admin on Vercel server routes, Tailwind. No test runner dependency: tests run with `npx --yes tsx --test ...`; rules tests use `@firebase/rules-unit-testing`.
 - **Plan restrictions:** Firebase **Spark** only; Gemini Developer API **free tier** only; no Blaze/billing, Cloud Functions, paid models or services, Cloud Storage, or Gemini API key.
-- **Environment (`.env.example`):** `NEXT_PUBLIC_FIREBASE_*` (public web config); `NEXT_PUBLIC_GEMINI_MODEL`; `NEXT_PUBLIC_APPCHECK_RECAPTCHA_SITE_KEY`; server-only `FIREBASE_SERVICE_ACCOUNT_KEY` or `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (Vercel / `.env.local`, never `NEXT_PUBLIC_`). Redeploy Vercel after any `NEXT_PUBLIC_*` change.
+- **Environment (`.env.example`):** `NEXT_PUBLIC_FIREBASE_*` (public web config); `NEXT_PUBLIC_GEMINI_MODEL`; `NEXT_PUBLIC_APPCHECK_RECAPTCHA_SITE_KEY`; server-only `FIREBASE_SERVICE_ACCOUNT_KEY` or `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` (Vercel / `.env.local`, never `NEXT_PUBLIC_`); **server-only `CRON_SECRET` (T6; at least 32 random characters; without it `/api/system/sweep` is disabled)**. Redeploy Vercel after any `NEXT_PUBLIC_*` change.
 - **Firebase Console prerequisites:** Firestore, Authentication (email, Google, **anonymous**), AI Logic (Gemini Developer API), App Check (reCAPTCHA Enterprise web app + debug token for localhost; enforce for AI Logic only), published Firestore rules and indexes from the repo (T2, deployed). Elevated roles only via `scripts/set-role.mjs` (section 5).
 - **Deployment steps:** apply patch on a branch -> verification loop (section 11 and 15.7) -> owner console steps (15.8) -> Vercel env + deploy -> smoke test -> merge. Rules/index changes (when a future task has them) follow the order in section 13.
 
@@ -612,7 +627,7 @@ Make both responder dashboards truthful and functional without redesigning them:
 - **New hooks:** `lib/hooks/use-responder-queue.ts`, `use-now.ts`, `use-action-submit.ts`.
 - **New components:** `components/responder/{incident-map,map-frame,queue-state}.tsx`.
 - **Modified:** `lib/firebase/firestore.ts` (one shared listener with `limit(100)` and `includeMetadataChanges`, no fallback, no `any`; actions throw), `lib/types/report.ts` (mappers), `lib/types/incident.ts` and `lib/types/rescue.ts` (mock data deleted, types extended), both dashboards, queues, detail panel/workspace, all 7 dialogs, both maps, headers, sidebars, stats/overview, watch, activity and team panels, `status-pills.tsx`; README/documentation (one stale line each); tests.
-- **Deleted:** `components/rescue/role-view-tabs.tsx`; `T5_HANDOFF.md` (superseded by `T6_HANDOFF.md`).
+- **Deleted:** `components/rescue/role-view-tabs.tsx`; `T5_HANDOFF.md` (superseded by `T6_HANDOFF.md`, itself retired in T6 in favour of `T7_HANDOFF.md`; its content is folded into sections 20, 21 and the T7 handoff).
 - **Tests added:** `tests/responder/*` (34) and 7 mapper tests (total 153 = 112 + 41).
 
 ### 20.3 Architecture
@@ -655,4 +670,52 @@ No server-side Gemini exists (no key; none may be added). A summary would run in
 - Report `aiTriageSummary`/`aiTriageLabel`/`reviewedBy`/`priorityConfirmedBy` may exist on legacy documents; only a stored triage summary is displayed (as "Stored triage note").
 
 ### 20.8 Open items and T6 starting points
-See `T6_HANDOFF.md`. Owner decisions still open: SOS category routing (D4), Option B provenance, removing `/ai-check`, rotating old test passwords, deployment state of rules/indexes/App Check (never inspected by an agent).
+T6 (section 21) implemented the items this section deferred (dedupe, automatic escalation, a real Escalation Watch); statements in 20.3-20.7 that say these are "not active" describe T5 only and are superseded by section 21. See `T7_HANDOFF.md`. Owner decisions still open: SOS category routing (D4), Option B provenance, removing `/ai-check`, rotating old test passwords, deployment state of rules/indexes/App Check (never inspected by an agent).
+
+## 21. T6 — Process (dedupe), automatic escalation, real Escalation Watch: what the patch implements
+
+### 21.1 Objective and result
+Server-side duplicate processing and automatic escalation on the Spark plan, a secured sweep route, human review of uncertain duplicates, grouped queues and a real Escalation Watch, without touching `firestore.rules`, adding dependencies, Cloud Functions or paid services. **`T6_IMPLEMENTATION.patch` awaits the owner; nothing is merged or deployed.**
+
+### 21.2 Architecture (pure logic + thin adapters)
+- `lib/constants/report.ts` (additions): `escalationThresholdMinutes`, `WATCH_POLICY`, `DEDUPE_POLICY` (30 min, 0.5 km, scan limit 100, batch 50, 24 h first lookback, 120 s watermark overlap), `SWEEP_POLICY` (lease 120 s, throttle 60 s, run budget 40 s, escalation page 50 x 4 pages, secret minimum 32), `SYSTEM_ACTORS`, review reasons/states and texts.
+- Pure, unit-tested server modules (no Firebase): `lib/server/geo-time.ts` (Haversine, timestamp and coordinate validation), `dedupe.ts` (`evaluateCandidate`, `planDedupe`), `escalation.ts` (`planAutoEscalation`), `sweep-lease.ts`, `sweep-auth.ts`, `duplicate-review.ts`, `sweep-runner.ts` (both passes + `runSweep`), `sweep-store.ts` (the `SweepStore`/`StoreTx` interface and `FieldOp` sentinels).
+- Production adapter: `lib/server/sweep-store-admin.ts` (Admin SDK; `toAdminUpdate`). State document `system/sweep` (lease, throttle, watermark); `firestore.rules` already denies every client access to collections it does not list, so no rules change.
+- Routes: `POST /api/system/sweep` (cron secret or responder token), `POST /api/reports/[id]/duplicate` (responder; confirm/dismiss/unlink).
+- Client: `lib/utils/{duplicate-groups,escalation-watch,sweep-client,duplicate-review-client}.ts`, `lib/hooks/use-sweep-backup.ts`, `components/responder/{duplicate-review-panel,queue-grouping,watch-parts}.tsx`, new wrappers in `lib/firebase/firestore.ts`. The browser only ASKS; the server decides and writes.
+
+### 21.3 New server-managed report fields (all optional; legacy documents lack them)
+`processedAt` (existing type; the idempotency guard), `processingOutcome` (`linked|review|no_match|sos_excluded|invalid_location|invalid_report|scan_truncated`), `isDuplicateOf` (existing), `duplicateLinkedBy` (`auto|human`), `duplicateReview` (`{state: pending|confirmed|dismissed|unlinked, reason, candidateIds (server suggestions), ...}`), `linkedReportCount` (counter on the primary), `escalationType` (`auto|manual`; absent on pre-T6 escalations = "unknown"). `peopleAffected` is never touched.
+
+### 21.4 Duplicate processing rules
+- Reports are selected by a `createdAt` watermark in `system/sweep` (first run: last 24 h only; older legacy reports stay unprocessed), oldest first, up to 50 per run, with paging; the first failing report stops the pass so older reports are never skipped.
+- Candidates: same category, at most 30 min older (ties by id), at most 0.5 km (Haversine), non-SOS, not resolved, not a duplicate, not awaiting review, already processed (so no chains).
+- Decision: SOS or invalid category/time/coordinates -> mark processed (no link). Exactly one eligible primary AND urgency not higher AND subject still `received` and not escalated -> link (transaction re-reads the subject and the primary and re-plans; `processedAt` guard). Otherwise -> review (`ambiguous`, `higher_urgency`, `truncated_scan`, `subject_already_actioned`). Truncated scan with matches -> review; without matches -> `scan_truncated` outcome.
+- Human review (server-validated): confirm only a primary from the server's stored candidate list (re-checked against the same criteria; no SOS, no chains, no resolved primary, no pending-review primary, a report with linked duplicates cannot become one); dismiss; unlink (any link; decrements the counter, never below zero; the report is then an ordinary report again and the automatic escalation rules apply to it).
+
+### 21.5 Automatic escalation
+`planAutoEscalation`: `status == "received"`, `escalated == false`, no `isDuplicateOf`, urgency critical >= 10 min or high >= 20 min after `createdAt`; high -> critical, critical stays; normal never; SOS eligible. Writes `escalated`, `escalationType: "auto"`, `urgency`/`urgencyWeight`, `escalatedAt`, `escalationLevel` +1, an activity entry (actor `system_timeout`, role `system`) and `escalationLog/auto_<reportId>` (created with `create`, so it can never be duplicated). Query: `status == received, escalated == false, urgency == X, createdAt <= cutoff`, oldest first, 50 per page, 4 pages per urgency (a backlog of old linked duplicates can occupy the pages; the result is flagged `truncated`). **Requires the new index; there is no fallback query** (the sweep reports `escalation_index_missing`). Separate from `planReportAction` (responder-only path, unchanged except that manual escalations now also record `escalationType: "manual"`).
+
+### 21.6 Sweep route, authentication, lease
+`POST /api/system/sweep` only. `CRON_SECRET` missing/blank/under 32 characters -> 503 for everyone (fails closed). Cron: bearer equals the secret (SHA-256 + `timingSafeEqual`). Dashboard backup: a verified responder (medical/rescue/admin) ID token (JWT-shaped bearers only). Lease/throttle in one transaction: overlapping run -> 200 `ran:false, reason:running`; within 60 s of the previous start -> 200 `ran:false, reason:throttled`. The passes are independent (a failing duplicate pass does not stop escalations). Any unexpected failure -> 500 with error codes (`dedupe_failed`, `dedupe_index_missing`, `escalation_failed`, `escalation_index_missing`, `lease_release_failed`, `sweep_failed`). Responses and logs hold counts and codes only, never report content. `maxDuration = 60` is declared; the platform limit on the owner's plan was not verified.
+
+### 21.7 UI
+- Queues: linked duplicates collapse under their primary (counter, per-row disclosure, global "Show all"); never collapsed when the primary is not displayed, resolved, itself a duplicate, either side is SOS, or the duplicate has been acted on; "Needs review" filters; badges; the stored `linkedReportCount` is disclosed when it exceeds the loaded children. Statistics still count every loaded report (duplicates included).
+- Detail panels: duplicate review panel (confirm/dismiss/unlink) and the escalation type.
+- Escalation Watch (both dashboards): per-report status (resolved, covered by primary, auto/manual/legacy escalated, acknowledged, awaiting, approaching at 80% of the threshold, past threshold, overdue = threshold + 5 min, normal not subject, time unknown), counts by status for loaded reports, honest policy text, cached-data qualification and what THIS dashboard's backup trigger last saw (no server-wide "last sweep" is readable by clients).
+- Dashboard backup: `useSweepBackup` (mounted + online + visible, about every 5 minutes with jitter, one token refresh on 401).
+
+### 21.8 Limitations (read before relying on it)
+- Automatic behaviour exists only while the scheduler (cron-job.org) and/or an open responder dashboard calls the route; it is NOT real-time and needs `CRON_SECRET` set in Vercel. If nobody calls it, nothing escalates.
+- The new index must be deployed first; until it is built the escalation pass fails (reported, never silent).
+- Real Firestore transaction concurrency, the index, cron-job.org and the production route were NOT verified by an agent (the tests use an in-memory store that serialises transactions).
+- Reports without `escalated: false` (some legacy/seed documents) are not matched by the escalation query; reports older than the 24 h first lookback are never deduplicated.
+- Only processed reports can be primaries, so a report that arrives while an older nearby one is still unprocessed may stay separate.
+- Old linked duplicates still `received` can fill the escalation pages (flagged `truncated`); acknowledging or resolving the primary does not change them.
+- The responder queues still `limit(100)` by urgency; a duplicate outside the loaded set is not shown (its primary shows the stored count).
+- `system/sweep` is server-only; no client can read the last run time.
+
+### 21.9 Verification
+**Executed by the agent (scratch Linux clone of the supplied ZIP normalised to LF, `npm ci`, 2026-11-28):** baseline reproduced first (tsc clean, 156/156 tests, ESLint 10 errors / 10 warnings). After the patch: `tsc --noEmit` clean; **249/249 tests** (156 existing + 93 new in `tests/t6`, including `tests/security/admin-auth-load.test.ts`); ESLint **10 errors / 10 warnings** (unchanged; no finding in any new file); `next build` (placeholder Firebase env) succeeds with the two new routes; a local smoke test of the sweep route's gating (no secret and short secret -> 503, missing/wrong bearer -> 401); mutation checks (weakening the ambiguity rule, the status guard and the SOS grouping rule were each caught by tests); `git apply --check --ignore-whitespace` against a fresh CRLF copy.
+**NOT executed by the agent:** Firestore emulator/rules tests (rules unchanged), real Firestore transactions, index build, a successful authenticated sweep, cron-job.org, Vercel, any browser run.
+**Owner steps (in this order):** (1) apply the patch on a branch and run the checks; (2) generate a secret (at least 32 random characters) and set `CRON_SECRET` in Vercel (Production; never `NEXT_PUBLIC_`); (3) `firebase deploy --only firestore:indexes` and wait until `(status, escalated, urgency, createdAt)` is built; (4) redeploy Vercel; (5) create a cron-job.org job: POST `https://rapid-aid-two.vercel.app/api/system/sweep`, every 5 minutes, header `Authorization: Bearer <CRON_SECRET>`, treat non-2xx as failure; (6) smoke test: sign in as a responder, submit two nearby same-category reports, submit an unacknowledged high/critical report and wait past the threshold, confirm linking/review/escalation and the activity trail, check that an SOS is never grouped; (7) merge.

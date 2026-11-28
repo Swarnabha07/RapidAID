@@ -4,8 +4,9 @@
  * Everything here derives its answer from REAL loaded reports. Nothing is invented: when there
  * is no data the helpers return zeros / nulls and the UI shows an honest empty state.
  *
- * Deliberately NOT here: duplicate hiding, merging, automatic escalation or acknowledgement
- * timers. Those belong to T6. Every report that is loaded stays visible (SOS reports included).
+ * Deliberately NOT here: duplicate grouping (lib/utils/duplicate-groups.ts), the watch status
+ * (lib/utils/escalation-watch.ts) and the sweep trigger (lib/utils/sweep-client.ts). Automatic
+ * escalation and duplicate processing run on the SERVER; nothing in this file changes data.
  */
 import { ESCALATION_POLICY, type ReportUrgency } from "@/lib/constants/report";
 
@@ -164,7 +165,7 @@ export function clockLabel(ms: number | null): string {
 }
 
 // ---------------------------------------------------------------------------
-// Escalation policy (INFORMATIONAL only in T5; enforcement is T6)
+// Escalation policy labels (the thresholds the server sweep enforces; see escalation-watch.ts)
 // ---------------------------------------------------------------------------
 
 export function policyThresholdLabel(level: ReportUrgency): string {
@@ -172,9 +173,6 @@ export function policyThresholdLabel(level: ReportUrgency): string {
   if (level === "high") return `${ESCALATION_POLICY.highAfterMinutes}m`;
   return "No limit";
 }
-
-export const POLICY_NOTE =
-  "Informational policy thresholds. Automatic escalation is not active yet; escalate manually if needed.";
 
 // ---------------------------------------------------------------------------
 // Activity feed (from the real activityTrail of loaded reports)

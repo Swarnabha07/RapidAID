@@ -52,7 +52,7 @@ Most disaster-response applications assume reliable internet connectivity — pr
 
 RapidAID processes emergency reports locally using **Gemini Nano on supported devices**, providing immediate classification and triage without requiring a cloud connection.
 
-When connectivity becomes available, reports synchronize with Firebase, where **Cloud Gemini through Firebase AI Logic** can perform more complex analysis, identify duplicate reports, enrich cases, and generate summaries.
+When connectivity becomes available, reports synchronize with Firebase, where **Cloud Gemini through Firebase AI Logic** can offer optional suggestions in the report form. Duplicate detection and escalation are performed by rule-based server processing (not by AI); AI summaries are not implemented yet.
 
 This isn't hybrid AI merely as an optimization. It's hybrid AI as the foundation of the entire system.
 
@@ -88,7 +88,7 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 3. **Confirm:** The application provides immediate local feedback.
 4. **Store:** Reports are added to the local offline queue.
 5. **Synchronize:** Stored reports are uploaded when connectivity returns.
-6. **Enhance:** Cloud AI processes complex reports and identifies potential duplicates.
+6. **Enhance:** Optional cloud AI suggestions in the form; the server links unambiguous duplicates and sends uncertain ones to human review.
 7. **Coordinate:** Medical and rescue teams receive updated, prioritized information.
 8. **Track:** Users can follow the progress of their submitted reports.
 
@@ -169,7 +169,7 @@ RapidAID combines local intelligence with cloud-based reasoning to maintain func
 ### ☁️ Cloud Intelligence
 
 - Analyzes complex or ambiguous reports.
-- Identifies potential duplicate submissions.
+- (Duplicate detection is rule-based server processing, not AI: same category, within 30 minutes and 0.5 km, with human review for uncertain cases.)
 - Combines related emergency information.
 - Generates structured case summaries.
 - Supports centralized responder coordination.
@@ -215,7 +215,7 @@ RapidAID combines local intelligence with cloud-based reasoning to maintain func
 | **Security** | Firebase App Check, Firestore Security Rules |
 | **Offline Support** | Firestore offline persistence (IndexedDB write queue). Service worker / PWA app shell: planned (T8) |
 | **Notifications** | Firebase Cloud Messaging |
-| **Backend Automation** | Firebase Cloud Functions |
+| **Backend Automation** | Next.js server route `POST /api/system/sweep` (duplicate processing + automatic escalation), triggered by an external cron (cron-job.org) with the responder dashboards as backup. No Cloud Functions. |
 | **Maps** | Leaflet + OpenStreetMap tiles (citizen report location picker and the read-only responder incident maps) |
 | **Configuration** | Firebase Remote Config |
 | **Deployment** | Vercel, Firebase |
@@ -294,7 +294,9 @@ npm run build
 5. Configure **Firebase App Check** with the **reCAPTCHA Enterprise** provider for your production domain (never add `localhost` to the key). Register a debug token for localhost (run the app, open `/ai-check` as an admin, click *Get AI suggestion* once, copy the token printed in the browser console, add it under App Check -> Manage debug tokens). Enforce App Check for **Firebase AI Logic only**: never for Cloud Firestore or Authentication.
 6. Set up **Firebase AI Logic** with the **Gemini Developer API** (free tier, no billing account). If your browser API key has an API allow-list, include the Firebase AI Logic and Firebase App Check APIs.
 7. Configure Firebase Cloud Messaging if notifications are implemented.
-8. Automatic escalation runs on the free tier (Next.js server routes plus an external HTTP cron); Cloud Functions are **not** used.
+8. Automatic escalation and duplicate processing run on the free tier: the server route `POST /api/system/sweep`, called every 5 minutes by an external scheduler (cron-job.org) with `Authorization: Bearer <CRON_SECRET>` (a random secret of at least 32 characters, set only as a server environment variable in Vercel; if it is missing or too short the route is disabled). Open responder dashboards also trigger it as a backup. It is not real-time. Cloud Functions are **not** used.
+   - Critical reports unacknowledged for 10 minutes and high reports unacknowledged for 20 minutes are escalated automatically (normal reports are not). Duplicates are linked only when the match is unambiguous (same category, within 30 minutes and 0.5 km); everything uncertain goes to human review, and SOS reports are never linked.
+   - Deploy `firestore.indexes.json` before relying on the sweep: the escalation query needs the `(status, escalated, urgency, createdAt)` index and fails clearly without it.
 9. Configure Firestore Security Rules and role-based permissions.
 10. Deploy your Firebase configuration and backend resources.
 

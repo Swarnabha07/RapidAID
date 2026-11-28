@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ActionAlert } from "@/components/responder/queue-state";
+import { DuplicateReviewPanel } from "@/components/responder/duplicate-review-panel";
 import { AssignUnitDialog } from "@/components/rescue/dialogs/assign-unit-dialog";
 import { EscalateDialog } from "@/components/rescue/dialogs/escalate-dialog";
 import { ResolveDialog } from "@/components/rescue/dialogs/resolve-dialog";
@@ -22,7 +23,16 @@ const URGENCY_CLASS: Record<string, string> = {
  * Firestore snapshot updates the incident. Render it with `key={incident.id}` so the notice and
  * open dialog reset when the selection changes.
  */
-export function IncidentWorkspace({ incident }: { incident: RescueIncident }) {
+export function IncidentWorkspace({
+  incident,
+  linkedIds = [],
+  onSelectReport,
+}: {
+  incident: RescueIncident;
+  /** Loaded reports linked to this one. */
+  linkedIds?: readonly string[];
+  onSelectReport?: (id: string) => void;
+}) {
   const [dialog, setDialog] = useState<"assign" | "escalate" | "resolve" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const ack = useActionSubmit();
@@ -89,8 +99,11 @@ export function IncidentWorkspace({ incident }: { incident: RescueIncident }) {
         </div>
         <p className="text-[12px] text-text-inverse-muted">
           {incident.escalationLevel > 0 ? `Escalation level ${incident.escalationLevel}` : "Not escalated"}
+          {incident.escalationKind === "auto" ? " · automatic" : incident.escalationKind === "manual" ? " · manual" : incident.escalationKind === "unknown" ? " · type not recorded" : ""}
         </p>
       </div>
+
+      <DuplicateReviewPanel incident={incident} loadedLinked={linkedIds} onSelect={onSelectReport} />
 
       <p className="mt-2 text-[13px] text-text-inverse-muted">
         Assigned unit:{" "}

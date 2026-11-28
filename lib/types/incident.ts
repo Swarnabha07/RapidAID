@@ -15,7 +15,29 @@ export interface TimelineEntry {
   atMs: number | null;
 }
 
-export interface Incident {
+/** How a report was escalated: "unknown" = escalated before T6 recorded the type. */
+export type EscalationKind = "auto" | "manual" | "unknown";
+
+/**
+ * Server-managed duplicate / escalation facts, mapped from the document by lib/types/report.ts.
+ * Shared by both dashboards. Nothing here is computed in the browser from guesses.
+ */
+export interface ReportLinkFields {
+  /** Primary report this one is linked to as a duplicate, or null. */
+  isDuplicateOf: string | null;
+  duplicateLinkedBy: "auto" | "human" | null;
+  /** True while a responder still has to confirm or dismiss a duplicate suggestion. */
+  reviewPending: boolean;
+  reviewReason: string | null;
+  /** Report ids suggested BY THE SERVER for the pending review (never client-chosen). */
+  reviewCandidateIds: string[];
+  /** Stored count of reports linked to this one (may exceed the loaded ones). */
+  linkedCount: number;
+  /** Null when the report was never escalated. */
+  escalationKind: EscalationKind | null;
+}
+
+export interface Incident extends ReportLinkFields {
   id: string;
   category: string;
   location: string;

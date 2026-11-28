@@ -15,11 +15,13 @@ import { RESCUE_VIEW, type RescueIncident } from "@/lib/types/rescue";
 import { subscribeToRescueQueue } from "@/lib/firebase/firestore";
 import { useResponderQueue } from "@/lib/hooks/use-responder-queue";
 import { useNow } from "@/lib/hooks/use-now";
+import { useSweepBackup } from "@/lib/hooks/use-sweep-backup";
 import { LIVE_STATE_TEXT, liveStateOf } from "@/lib/utils/responder-view";
 
 export function RescueDashboard() {
   const { state, retry } = useResponderQueue<RescueIncident>(subscribeToRescueQueue);
   const now = useNow();
+  const backup = useSweepBackup();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const incidents = state.items;
@@ -65,13 +67,20 @@ export function RescueDashboard() {
                 </div>
 
                 <div className="lg:col-span-1">
-                  {selected && <IncidentWorkspace key={selected.id} incident={selected} />}
+                  {selected && (
+                    <IncidentWorkspace
+                      key={selected.id}
+                      incident={selected}
+                      linkedIds={incidents.filter((i) => i.isDuplicateOf === selected.id).map((i) => i.id)}
+                      onSelectReport={setSelectedId}
+                    />
+                  )}
                 </div>
               </div>
 
               <div className="grid gap-4 lg:grid-cols-3">
                 <TeamAllocation incidents={incidents} />
-                <AcknowledgementWatch incidents={incidents} now={now} />
+                <AcknowledgementWatch incidents={incidents} selected={selected} now={now} fromCache={ready && state.fromCache} backup={backup} />
                 <OperationalActivity incidents={incidents} />
               </div>
             </>

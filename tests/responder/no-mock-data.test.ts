@@ -29,7 +29,9 @@ const BANNED: Array<[RegExp, string]> = [
   [/Maya Chen|M\. Chen|Dr\. J\. Patel|Riverton|North district|Fictional|fictional/, "fabricated identity or place"],
   [/Human-confirmed|AI urgency|En route/, "label that implies a confirmation or AI step that did not happen"],
   [/Mark in progress|handleMarkInProgress/, "action the server does not support"],
-  [/isDuplicateOf\s*(===|!==|==|!=)|hideDuplicates|filterDuplicates/, "duplicate hiding (T6)"],
+  // T6: grouping of confirmed duplicates lives ONLY in the tested lib/utils/duplicate-groups.ts
+  // (which never groups SOS). UI components must not hide reports by themselves.
+  [/hideDuplicates|filterDuplicates|\.filter\([^)]*!\s*\w+\.isDuplicateOf/, "ad-hoc duplicate hiding in a component"],
   [/localStorage|sessionStorage/, "browser storage"],
 ];
 

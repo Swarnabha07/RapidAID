@@ -162,6 +162,7 @@ export function planReportAction(input: {
       return fail(400, "Escalation cannot lower the urgency of a report.");
     }
     fields.escalated = true;
+    fields.escalationType = "manual";
     fields.urgency = target;
     fields.urgencyWeight = urgencyWeightOf(target);
     serverTimestampFields.push("escalatedAt");
