@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&pause=1200&color=2C5364&center=true&vCenter=true&width=800&lines=Disaster+response%2C+reimagined.;AI-powered+emergency+triage.;Offline+first.+Cloud+enhanced.;Faster+coordination.+Smarter+response.)](https://git.io/typing-svg)
+[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&pause=1200&color=2C5364&center=true&vCenter=true&width=800&lines=Disaster+response%2C+reimagined.;AI-assisted+emergency+reporting.;Offline+first.+Cloud+enhanced.;Faster+coordination.+Smarter+response.)](https://git.io/typing-svg)
 
 <br/>
 
@@ -50,25 +50,17 @@ Most disaster-response applications assume reliable internet connectivity — pr
 
 </div>
 
-RapidAID processes emergency reports locally using **Gemini Nano on supported devices**, providing immediate classification and triage without requiring a cloud connection.
+RapidAID lets people report emergencies on a poor or missing connection: the report form is saved on the device first (Firestore offline persistence) and sent when a connection returns. Once the offline shell is active (the first online visit installs it, and the next online load of a page stores that page), the home and sign-in pages can open without a connection.
 
-When connectivity becomes available, reports synchronize with Firebase, where **Cloud Gemini through Firebase AI Logic** can offer optional suggestions in the report form. Duplicate detection and escalation are performed by rule-based server processing (not by AI); AI summaries are not implemented yet.
+AI is an optional helper, not a requirement. In the full report form, **Firebase AI Logic hybrid inference** can suggest a category, an urgency and an English translation: **Gemini Nano on supported desktop Chrome** first, **Cloud Gemini** otherwise. The person always confirms or overrides the suggestion. One-tap SOS and Quick Start never use AI. Duplicate detection and automatic escalation are rule-based server processing, not AI. AI case summaries are not implemented.
 
-This isn't hybrid AI merely as an optimization. It's hybrid AI as the foundation of the entire system.
+No report is ever stored as AI-processed: every report keeps `processedBy: "manual"`.
 
 Because during a disaster, offline operation isn't an edge case — it's a necessity.
 
 ## 🎬 Demo Video
 
-<div align="center">
-
-### Watch RapidAID in Action
-
-[![RapidAID Demo Video](https://img.shields.io/badge/▶_WATCH_THE_RAPIDAID_DEMO-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
-
-**YouTube Demo:** [Watch the full demonstration](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
-
-</div>
+The demo video link will be added here once it is recorded. The planned walkthrough is in [`DEMO_CHECKLIST.md`](./DEMO_CHECKLIST.md).
 
 ---
 
@@ -83,13 +75,13 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 
 ### The workflow
 
-1. **Report:** Users submit an emergency report through text, voice, or the SOS button.
-2. **Analyze:** On-device AI identifies the emergency category and urgency.
-3. **Confirm:** The application provides immediate local feedback.
-4. **Store:** Reports are added to the local offline queue.
-5. **Synchronize:** Stored reports are uploaded when connectivity returns.
-6. **Enhance:** Optional cloud AI suggestions in the form; the server links unambiguous duplicates and sends uncertain ones to human review.
-7. **Coordinate:** Medical and rescue teams receive updated, prioritized information.
+1. **Report:** Users submit an emergency report through the full form or the one-tap SOS button.
+2. **Suggest (optional):** In the full form, AI can suggest a category, urgency and translation (Gemini Nano on supported desktop Chrome, Cloud Gemini otherwise). The person confirms or overrides it. SOS and Quick Start skip AI.
+3. **Confirm:** The app says what is actually known: saved on this device, or received. It never promises that help is coming.
+4. **Store:** Reports written offline are kept in Firestore's offline persistence (IndexedDB) on the device.
+5. **Synchronize:** Stored reports are sent when the app is open and connectivity returns.
+6. **Process:** A rule-based server sweep links unambiguous duplicates, sends uncertain ones to human review, and escalates unacknowledged critical and high reports.
+7. **Coordinate:** Medical and rescue teams see updated, prioritized reports and can publish public alerts.
 8. **Track:** Users can follow the progress of their submitted reports.
 
 ---
@@ -103,12 +95,13 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 ### 🧍 User Application
 
 - 📝 Emergency report submission
-- 🆘 One-tap SOS with GPS and voice
-- 🌐 Multi-language input
+- 🆘 One-tap SOS with GPS location
+- 🌐 Free-text input in any language
 - 📶 Offline report queue
 - 🔄 Automatic synchronization
 - 📍 Emergency status tracking
 - 🔔 Public alert feed (published by responders; offline shows only previously received alerts)
+- 📲 Installable, with an offline shell for the home and sign-in pages (after the first online visit installs it and a second online load stores each page)
 
 </td>
 <td width="33%" valign="top">
@@ -119,8 +112,8 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 - 🚑 Urgency-based prioritization
 - ✅ Update case status
 - ⏱️ Critical-case escalation
-- 🧠 AI-generated case summaries
-- 📋 Medical response coordination
+- 📋 Case details and activity trail
+- 🤝 Medical response coordination
 
 </td>
 <td width="33%" valign="top">
@@ -142,39 +135,34 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 
 ## 🛰️ Why Hybrid AI?
 
-RapidAID combines local intelligence with cloud-based reasoning to maintain functionality across different connectivity conditions.
+AI is optional and advisory. It combines on-device and cloud inference so a suggestion can still be offered under different conditions, and the person always decides.
 
 <div align="center">
 
-| Capability | ⚡ On-device AI | ☁️ Cloud AI |
+| Capability | ⚡ On-device (Gemini Nano) | ☁️ Cloud (Gemini) |
 |:---|:---:|:---:|
-| Works without internet | ✅ | ❌ |
-| Instant local processing | ✅ | — |
-| Emergency classification | ✅ | ✅ |
-| Urgency identification | ✅ | ✅ |
-| Complex multi-report analysis | Limited | ✅ |
-| Duplicate report merging | Limited | ✅ |
-| Cross-report summarization | ❌ | ✅ |
-| Cloud-wide coordination | ❌ | ✅ |
+| Works without internet | ✅ where Chrome supports it | ❌ |
+| Category and urgency suggestion | ✅ | ✅ |
+| Bengali, Hindi and other non-Latin text | ❌ (sent to cloud) | ✅ |
+| Typical on phones | Not generally available | ✅ |
 
 </div>
 
-### ⚡ On-device Intelligence
+### ⚡ On-device model
 
-- Processes supported emergency inputs locally.
-- Provides immediate classification and urgency tagging.
-- Reduces dependency on network availability.
-- Keeps basic triage available during connectivity failures.
+- Tried first on supported desktop Chrome (one-time model download; enough disk, GPU and RAM).
+- Accepts only a few Latin-script languages.
+- Produces a suggestion only; a person confirms it.
 
-### ☁️ Cloud Intelligence
+### ☁️ Cloud model
 
-- Analyzes complex or ambiguous reports.
-- (Duplicate detection is rule-based server processing, not AI: same category, within 30 minutes and 0.5 km, with human review for uncertain cases.)
-- Combines related emergency information.
-- Generates structured case summaries.
-- Supports centralized responder coordination.
+- Used when the on-device model is unavailable, the language is unsupported, or the on-device attempt fails.
+- Runs through Firebase AI Logic on the Gemini Developer API free tier, protected by App Check.
+- Produces a suggestion only; a person confirms it.
 
-**Every report can display its processing state — ⚡ On-device or ☁ Cloud-enhanced — making the hybrid architecture visible to users and responders.**
+Duplicate detection and escalation are **not** AI: they are rule-based server processing. AI case summaries are not implemented.
+
+**The suggestion panel shows which source produced a suggestion (on-device or cloud). Reports themselves are never stored as AI-processed.**
 
 ---
 
@@ -206,18 +194,17 @@ RapidAID combines local intelligence with cloud-based reasoning to maintain func
 | Layer | Technology |
 |:---|:---|
 | **Frontend** | Next.js, React, TypeScript |
-| **Styling** | Tailwind CSS, shadcn/ui |
-| **Animations** | Framer Motion |
-| **AI — On-device** | Gemini Nano / supported device AI runtime |
-| **AI — Cloud** | Firebase AI Logic, Cloud Gemini |
+| **Styling** | Tailwind CSS |
+| **AI — On-device** | Gemini Nano via Chrome's built-in model (supported desktop Chrome only; advisory) |
+| **AI — Cloud** | Firebase AI Logic, Cloud Gemini (Gemini Developer API free tier; advisory) |
 | **Database** | Cloud Firestore |
 | **Authentication** | Firebase Authentication |
 | **Security** | Firebase App Check, Firestore Security Rules |
-| **Offline Support** | Firestore offline persistence (IndexedDB write queue). Service worker / PWA app shell: planned (T8) |
-| **Notifications** | Firebase Cloud Messaging |
+| **Offline Support** | Firestore offline persistence (IndexedDB write queue) for data, plus a minimal hand-written service worker (`public/sw.js`) that caches only the static app shell. It never caches `/api/*`, authentication or user data |
+| **Notifications** | Not implemented. Public alerts are an in-app feed; there is no push and no FCM |
 | **Backend Automation** | Next.js server route `POST /api/system/sweep` (duplicate processing + automatic escalation), triggered by an external cron (cron-job.org) with the responder dashboards as backup. No Cloud Functions. |
 | **Maps** | Leaflet + OpenStreetMap tiles (citizen report location picker and the read-only responder incident maps) |
-| **Configuration** | Firebase Remote Config |
+| **Installable (PWA)** | Web app manifest and icons; only production builds register the service worker |
 | **Deployment** | Vercel, Firebase |
 
 ---
@@ -344,6 +331,23 @@ Responders publish **public alerts** to an alert feed that every signed-in user 
 
 ---
 
+### 📲 Offline shell and installability (T8)
+
+RapidAID ships a web app manifest (`public/manifest.webmanifest`, icons in `public/icons/`) and a small hand-written service worker (`public/sw.js`). No package was added.
+
+- **What it does:** once the worker is active, the home (`/`, `/home`) and sign-in (`/login`) pages can open without a connection, plus the static build files they need. Any other page shows a plain offline page (`public/offline.html`) when there is no connection.
+- **What it never does:** it never touches `/api/*`, authentication, Firestore or any other cross-origin request, anything carrying an `Authorization` header, non-GET requests, or the responder pages (`/dashboard`, `/rescue`). It stores only plain `200` responses. Map tiles are not cached, so maps are blank offline.
+- **Data is not the worker's job:** reports and alerts offline come from Firestore's persistent cache, which keeps its own "possibly out of date" labelling. The worker cannot make an alert look current.
+- **First visits:** a device that has never opened RapidAID online cannot open it offline. The very first online visit only installs the worker (that page load is not stored); reload once, or open each page once more, while online before going offline.
+- **Production only:** the worker is registered only by production builds (`npm run build && npm start`), never by `npm run dev`.
+- **Push is not implemented.** `public/firebase-messaging-sw.js` exists but nothing registers it; see `POST_T8_HANDOFF.md` for why it must never share a scope with `sw.js`.
+
+### 🌱 Demo data (optional, development projects only)
+
+`scripts/seed-firestore.mjs` creates clearly labelled, simulated records (8 reports, 2 escalation-log entries, 3 public alerts with private audit records). Every id starts with `seed-`, text is marked `[DEMO DATA]` / `[DEMO]`, coordinates are fictional Kolkata points, and no AI provenance or photos are invented. Writes are create-only: nothing is overwritten or deleted, and Firebase Authentication accounts, claims and `users` documents are **not touched** unless you explicitly opt in (`SEED_CREATE_TEST_USERS=yes`, new accounts only). Try it first with `SEED_DRY_RUN=yes`. The script refuses the project named in `.firebaserc` unless you override it. See `DEMO_CHECKLIST.md`.
+
+---
+
 ## 🧯 Scope & Responsible Use
 
 RapidAID is designed as an **emergency information routing and coordination platform for human responders**.
@@ -356,7 +360,7 @@ It does not:
 - Replace official emergency communication channels.
 - Treat AI-generated urgency classifications as verified medical diagnoses.
 
-AI-generated classifications and summaries are intended to assist human responders, not replace their professional judgment.
+AI suggestions are intended to assist human responders and citizens, not replace professional judgment.
 
 All demonstration data should be simulated. Do not publish real victim information, private location data, or sensitive emergency records in the repository or demo video.
 

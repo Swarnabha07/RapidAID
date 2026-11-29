@@ -16,17 +16,19 @@ Most disaster-response software assumes a stable internet connection. That assum
 
 **RapidAID** is a web app that lets people report emergencies (medical, water, shelter, missing persons) **instantly, even with zero or intermittent connectivity** — and routes those reports to the right responders the moment a connection is available.
 
-It does this using **Firebase AI Logic's hybrid inference**: on-device Gemini Nano 4 handles instant classification and triage completely offline, while cloud Gemini takes over for complex, ambiguous, or multi-report reasoning once connectivity returns.
+Where it helps, it uses **Firebase AI Logic's hybrid inference** as an optional, advisory helper in the full report form: Gemini Nano in supported desktop Chrome is tried first, and cloud Gemini is used otherwise. The person always confirms or overrides the suggestion. Saving and sending a report never depends on AI.
 
-This isn't hybrid AI as an optimization — it's hybrid AI as the actual feature. Offline capability is the product's core value, not a fallback mode.
+Offline capability is the product's core value, not a fallback mode: reports are saved on the device first and sent when a connection returns. AI is an optional layer on top; duplicate detection and escalation are rule-based server processing, not AI.
 
 ## 3. How We Used Firebase AI Logic
 
 | Scenario | What runs | Why |
 |---|---|---|
-| User submits a report with no/poor connectivity | **On-device Gemini Nano 4** classifies category (medical / water / shelter / missing person) and urgency, and translates non-English input, entirely offline | Disaster zones lose connectivity — on-device inference is the only way to triage instantly when it matters most |
-| Report is ambiguous, multi-need, or needs cross-referencing against other reports | **Cloud Gemini** (via Firebase AI Logic's cloud fallback) handles deeper reasoning: splitting multi-need reports, generating structured summaries for responders (planned; duplicate linking is currently rule-based server processing, not Gemini) | On-device models can't reason across many reports or handle highly ambiguous input — this is where cloud depth is genuinely needed |
-| Every report | Tagged with a visible **⚡ instant (on-device)** or **☁ cloud-enhanced** badge in the UI | Makes the hybrid architecture visible to the user and to judges, not just working invisibly in the background |
+| Person asks for a suggestion in the full report form, on supported desktop Chrome with Latin-script text | **On-device Gemini Nano** suggests a category, urgency, language and optional English translation | Works without a network round trip once the model is present; nothing leaves the device |
+| Non-Latin text (Bengali, Hindi, …), a phone, an unavailable model, or an on-device failure | **Cloud Gemini** through Firebase AI Logic (Gemini Developer API free tier, App Check) | The on-device model accepts only a few Latin-script languages and is not available everywhere |
+| One-tap SOS, Quick Start, duplicate linking, escalation | **No AI** | These must work instantly and predictably; duplicates and escalation are rule-based server processing |
+
+The suggestion panel shows which source produced a suggestion. Reports are never stored as AI-processed (`processedBy` stays `"manual"`), and there is no ⚡/☁ badge on reports.
 
 Firebase AI Logic is called directly in the client (Web SDK) for on-device inference, with automatic cloud fallback configured through the same SDK when on-device confidence is low or the device doesn't support local inference.
 
@@ -35,10 +37,10 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 ## 4. Features
 
 ### User App
-- **Submit a report** (text) — classified by category and urgency on-device, works fully offline
-- **SOS button** — one-tap emergency flag; skips the form, captures GPS location + a single voice note, automatically marked critical
-- **Multi-language input** — on-device translation normalizes input in any language before classification, so language is never a barrier during a crisis
-- **Offline queueing** — reports are stored locally and automatically sync to the cloud the moment connectivity returns
+- **Submit a report** (text) — saved on the device first, even offline, and sent when a connection returns; an optional AI suggestion (category, urgency, translation) that the person confirms
+- **SOS button** — one-tap emergency flag; skips the form, captures GPS location, automatically marked critical; never uses AI
+- **Free-text input in any language** — the optional AI suggestion can include an English translation; non-Latin text is sent to cloud Gemini
+- **Offline queueing** — reports are stored by Firestore's offline persistence and sent once the app is open with a connection. Once the minimal service-worker shell is active (installed on the first online visit; each page is stored on its next online load), the home and sign-in pages also open offline
 - **Status tracker** — "Received → In Progress → Help Dispatched" visibility for the person who filed the report
 - **Public alert feed** — alerts published by responders (evacuation zones, shelter locations, danger updates) that every signed-in user can read on the home page. It is a feed, not push: nothing is sent to devices, and on an offline device it shows only alerts received earlier, labelled as possibly out of date
 
@@ -64,7 +66,7 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 
 ```
 ┌─────────────────┐
-│   User App       │  Next.js + React (PWA)
+│   User App       │  Next.js + React (installable, offline shell)
 │  (Web / Chrome)   │
 └────────┬─────────┘
          │
@@ -72,9 +74,9 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 ┌──────────────────────────────┐
 │     Firebase AI Logic          │
 │  ┌─────────────┐  ┌──────────┐ │
-│  │ Gemini Nano 4│  │  Cloud    │ │
+│  │ Gemini Nano  │  │  Cloud    │ │
 │  │ (on-device)  │→│  Gemini   │ │
-│  │ offline-first│  │ fallback  │ │
+│  │ supported    │  │ fallback  │ │
 │  └─────────────┘  └──────────┘ │
 └────────────┬───────────────────┘
              │
@@ -89,22 +91,21 @@ User App  Medical    Rescue
 Feed      Dashboard  Dashboard
 ```
 
-**Offline flow:** Report submitted → on-device Nano classifies → stored in local queue (IndexedDB via Firestore offline persistence) → confirmation shown to user → synced to Firestore automatically when connectivity returns → cloud Gemini enriches if needed → routed to the relevant dashboard.
+**Offline flow:** Report submitted → saved in Firestore's offline persistence (IndexedDB) on the device → the app says it is saved on the device → sent to Firestore when connectivity returns and the app is open → the rule-based server sweep links duplicates and escalates overdue reports → routed to the relevant dashboard. An optional AI suggestion, when requested, happens before submission and is confirmed by the person.
 
 ## 7. Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js, React, Tailwind CSS, shadcn/ui, Framer Motion |
-| AI | Firebase AI Logic — Gemini Nano 4 (on-device) + cloud Gemini fallback |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| AI | Firebase AI Logic: Gemini Nano (on-device, supported desktop Chrome) with cloud Gemini fallback; advisory only |
 | Database | Firestore (offline persistence, real-time sync) |
 | Auth | Firebase Authentication. Roles (victim / medical / rescue / admin) are signed custom claims, provisioned by an administrator with `scripts/set-role.mjs`; never self-assigned |
 | Security | Firebase App Check |
-| Offline / PWA | next-pwa (service worker, offline caching) |
-| Alerts | Firestore alert feed written by server routes (`/api/alerts`). Push notifications / Firebase Cloud Messaging are not implemented (deferred beyond T7) |
+| Offline / PWA | Firestore offline persistence for data; a hand-written service worker (`public/sw.js`) caching only the static app shell; web app manifest. No `next-pwa`, no new dependency |
+| Alerts | Firestore alert feed written by server routes (`/api/alerts`). Push notifications / Firebase Cloud Messaging are **not implemented** |
 | Automation | Next.js server route `/api/system/sweep` (Admin SDK) called by cron-job.org every 5 minutes, with a dashboard backup trigger. Spark plan: no Cloud Functions. |
 | Maps | Leaflet + OpenStreetMap tiles (citizen report location picker and the read-only responder incident maps) |
-| Config | Firebase Remote Config |
 | Hosting | Vercel (frontend), Firebase (backend services) |
 
 ## 8. Scope & Responsible Use
@@ -125,6 +126,20 @@ Responders publish **public alerts** to an alert feed that every signed-in user 
 - **Idempotent publishing:** the dialog sends a `requestId`; the alert id is derived from the verified UID and the `requestId`, so a retry returns the existing alert instead of creating another.
 - **Offline behaviour:** Firestore's persistent cache can show only the alerts this device received while it was online. An offline device cannot receive new alerts, and cached alerts are labelled as possibly out of date. "No active alerts" never means there is no danger.
 - **Deployment:** no new environment variable, dependency, index or rule is needed (the existing single-field `expiresAt` index serves the query; `alertAudit` is covered by default deny). Redeploy the application only.
+
+## 8B. Offline shell and installability (T8)
+
+- **Files:** `public/manifest.webmanifest`, `public/icons/*`, `public/sw.js`, `public/offline.html`, registered by `components/pwa/service-worker-register.tsx` (production builds only).
+- **Cached:** the static HTML shell of `/`, `/home` and `/login`, hashed `/_next/static/**` build files, two small public images and the offline page. Network first: when online, the live page always wins; the stored copy is used only when the network fails.
+- **Never cached or intercepted:** `/api/*`, Firebase Auth helper paths, Firestore and every other cross-origin request, requests with an `Authorization` header, non-GET and Range requests, React Server Component requests, the responder pages (`/dashboard`, `/rescue`), and any response that is not a plain `200` (redirects, `no-store`, `private`, cookies). Map tiles are not cached.
+- **Data is separate:** reports and alerts offline come from Firestore's persistent cache with its own "possibly out of date" labelling. The worker cannot present stale alerts as current.
+- **Limits:** a device must open RapidAID online first, and the first online visit only installs the worker, so each page needs one further online load before it is stored; maps are blank offline; the offline page cannot confirm that help was requested.
+- **Push:** not implemented. `public/firebase-messaging-sw.js` is not registered by the app and must never be registered at the same scope as `sw.js` (see `POST_T8_HANDOFF.md`).
+
+## 8C. Demo data
+
+`scripts/seed-firestore.mjs` (data in `scripts/seed-data.mjs`) seeds clearly labelled simulated records into a **development** Firebase project: create-only, ids prefixed `seed-`, canonical schemas, fictional Kolkata coordinates, no AI provenance and no photos. It does not touch Authentication accounts, claims or `users` documents unless `SEED_CREATE_TEST_USERS=yes` is set (new accounts only). Use `SEED_DRY_RUN=yes` first. `DEMO_CHECKLIST.md` lists the demonstration steps.
+
 
 ## 9. Setup & Running Locally
 
