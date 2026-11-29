@@ -1,8 +1,12 @@
 // public/firebase-messaging-sw.js
 // Firebase Cloud Messaging background service worker for RapidAID
 
-importScripts("https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js");
+importScripts(
+  "https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js",
+);
+importScripts(
+  "https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js",
+);
 
 // Initialize Firebase App in service worker context
 const firebaseConfig = {
@@ -16,7 +20,10 @@ firebase.initializeApp(firebaseConfig);
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  console.log("[firebase-messaging-sw.js] Received background message:", payload);
+  console.log(
+    "[firebase-messaging-sw.js] Received background message:",
+    payload,
+  );
 
   const notificationTitle =
     payload.notification?.title ||
@@ -29,10 +36,13 @@ messaging.onBackgroundMessage((payload) => {
       payload.data?.body ||
       payload.data?.message ||
       "Emergency alert update received.",
-    icon: payload.notification?.icon || "/logo.svg",
-    badge: "/logo.svg",
+    icon: payload.notification?.icon || "/RapidAID logo.png",
+    badge: "/RapidAID logo.png",
     data: payload.data || {},
-    tag: payload.data?.alertId || payload.data?.reportId || "rapidaid-emergency-alert",
+    tag:
+      payload.data?.alertId ||
+      payload.data?.reportId ||
+      "rapidaid-emergency-alert",
     renotify: true,
   };
 
@@ -56,6 +66,6 @@ self.addEventListener("notificationclick", (event) => {
         if (clients.openWindow) {
           return clients.openWindow(targetUrl);
         }
-      })
+      }),
   );
 });

@@ -70,13 +70,19 @@ export function DashboardSidebar() {
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex w-64 flex-none flex-col border-r border-white/10 bg-ink transition-transform lg:static lg:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <div className="flex items-center justify-between px-5 py-5">
           <div className="flex items-center gap-2">
-            <img src="/logo.svg" alt="RapidAID Logo" className="h-9 w-9 object-contain" />
-            <span className="text-[15px] font-semibold text-white">RapidAID</span>
+            <img
+              src="/RapidAID logo.png"
+              alt="RapidAID Logo"
+              className="h-9 w-9 object-contain"
+            />
+            <span className="text-[15px] font-semibold text-white">
+              RapidAID
+            </span>
           </div>
           <button
             type="button"
@@ -104,7 +110,7 @@ export function DashboardSidebar() {
                     "flex w-full items-center justify-between rounded-md px-3 py-2.5 text-[13.5px] transition-colors",
                     item.active
                       ? "bg-brand-blue/15 text-white"
-                      : "cursor-not-allowed text-text-inverse-muted opacity-50"
+                      : "cursor-not-allowed text-text-inverse-muted opacity-50",
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -146,7 +152,8 @@ export function DashboardSidebar() {
             </div>
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-[11px] text-text-inverse-muted/70">
-            <span className="h-1.5 w-1.5 rounded-full bg-normal" /> Secure session
+            <span className="h-1.5 w-1.5 rounded-full bg-normal" /> Secure
+            session
           </p>
         </div>
       </aside>

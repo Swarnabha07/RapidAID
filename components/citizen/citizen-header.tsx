@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth";
-import { AlertBell, type AlertBellSummary } from "@/components/citizen/alert-bell";
+import {
+  AlertBell,
+  type AlertBellSummary,
+} from "@/components/citizen/alert-bell";
 import type { SyncSummary } from "@/lib/utils/report-sync";
 
 export function CitizenHeader({
@@ -19,7 +22,10 @@ export function CitizenHeader({
   const [signingOut, setSigningOut] = useState(false);
 
   const displayName =
-    profile?.displayName || user?.displayName || user?.email?.split("@")[0] || "Citizen";
+    profile?.displayName ||
+    user?.displayName ||
+    user?.email?.split("@")[0] ||
+    "Citizen";
   const email = user?.email || "";
 
   // Compute 2-letter initials (e.g., Alex Morgan -> AM, alex@domain.com -> AL, fallback -> CZ)
@@ -51,7 +57,11 @@ export function CitizenHeader({
     <header className="sticky top-0 z-30 border-b border-black/8 bg-white">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5 sm:px-6">
         <div className="flex items-center gap-2">
-          <img src="/logo.svg" alt="RapidAID Logo" className="h-9 w-9 object-contain" />
+          <img
+            src="/RapidAID logo.png"
+            alt="RapidAID Logo"
+            className="h-9 w-9 object-contain"
+          />
           <span className="text-[15px] font-semibold text-text-primary">
             RapidAID
           </span>

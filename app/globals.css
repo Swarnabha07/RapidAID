@@ -86,3 +86,33 @@ body {
   background: var(--surface-ink-border);
   border-radius: 999px;
 }
+
+
+.rapid-aid-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  font-family: inherit;
+}
+
+.rapid-aid-map-popup-id {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.rapid-aid-map-popup strong {
+  color: #17212b;
+  font-size: 13px;
+}
+
+.rapid-aid-map-popup > span:not(.rapid-aid-map-popup-id) {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.rapid-aid-map-popup-status {
+  margin-top: 3px;
+  font-weight: 600;
+}
