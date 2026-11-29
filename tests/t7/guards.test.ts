@@ -6,6 +6,16 @@
  * indexes, firebase.json, the messaging service worker, messaging.ts, package files). A task
  * that deliberately changes one (for example T8's service worker) must update the pin together
  * with the change and say why.
+ *
+ * Pin history (T8): three pins were re-baselined to the real repository state, each for a
+ * verified reason, and nothing else was loosened:
+ *   - public/firebase-messaging-sw.js: formatting-only reflow plus the notification icon/badge
+ *     changing from /logo.svg to /RapidAID logo.png (branding commit). The owner's
+ *     `git diff 4966cee..HEAD` was reverse-applied and reproduces the previous pin exactly.
+ *     No push functionality or Firebase configuration changed.
+ *   - package.json / package-lock.json: Leaflet and @types/leaflet were added after T7.
+ * T8 itself changes none of these three files (it adds no dependency and does not touch the
+ * Firebase worker).
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -207,11 +217,13 @@ const PINNED: Record<string, string> = {
   "firestore.rules": "34fe3a5650e482ce9a295235f4ee9df92432dbee6ed9e7286cf1b9c24f3579ea",
   "firestore.indexes.json": "a8dbc30fdf48acd9f1f5b9bb92a45ac7aaebced089cc91474d2444d4e80a16b4",
   "firebase.json": "86ef3eeab95a58f36b13c12dd5103119843dc40c0f404e1a902091b4f07bcdf5",
-  "public/firebase-messaging-sw.js": "d126d4477fcd46466586a155a3539aedfa5c9fd07848ab8b34971a916cec00ae",
+  // T8 re-pin: branding icon swap + formatting only (see the pin history above).
+  "public/firebase-messaging-sw.js": "8fd48ccbd12a0eb64fca911b10963341e54ac7fd2e1956052078f22dbf336fbc",
   "lib/firebase/messaging.ts": "b42326edf2387d50265d39006c8e3f0de838e1675a3c6f6f6fd6cef5d0308ca6",
   "lib/firebase/config.ts": "7fa3484aeeb6a9cda8dc6cb25b272566eeece570c3418b34450cd9afa74787d0",
-  "package.json": "2fb1903cf0a81fbc127e786a7a2fcde2c6bcf98e104346496bc0e4e84d1135af",
-  "package-lock.json": "ce8c8d447cbff15787c2c1f24b8f64f0c35f92b5f99b54e390c205a2c4028bf5",
+  // T8 re-pin: Leaflet + @types/leaflet were added after T7 (see the pin history above).
+  "package.json": "899f989930ffe115540886185ecd09622d149cac2cbfcd6a50234dee05bb0506",
+  "package-lock.json": "54e423a5d33e22f3690ec59359bbd230a1f426240fe34d258913b28f63e54fa8",
   ".firebaserc": "8fc35d807dd50a5efdf630a745b189309f28e6aa4de4b6866b340711a4f2333f",
 };
 
@@ -235,7 +247,7 @@ test("indexes: the single-field expiresAt override serves the alert query; no ne
   assert.ok(!idx.indexes.some((i) => i.collectionGroup === "alerts"), "no composite alerts index");
 });
 
-test("dependencies are exactly the pre-T7 set", () => {
+test("dependencies are exactly the approved set (pre-T7 plus Leaflet from the map work); T8 adds none", () => {
   const pkg = JSON.parse(read("package.json")) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [
     "class-variance-authority",
@@ -285,7 +297,7 @@ test("no FCM, push, VAPID, subscription or service-worker code in any T7 file", 
   }
 });
 
-test("no push route, subscription route, new service worker or new public script exists", () => {
+test("no push route or subscription route exists, and the only public scripts are the Firebase worker and the T8 shell worker", () => {
   const apiFiles = walk("app/api").map((f) => f.replace(/\\/g, "/"));
   assert.ok(!apiFiles.some((f) => /push|subscri|fcm|notif/i.test(f)), "no push-related API route");
   assert.deepEqual(
@@ -302,7 +314,8 @@ test("no push route, subscription route, new service worker or new public script
   );
   const publicFiles = readdirSync("public").sort();
   assert.ok(publicFiles.includes("firebase-messaging-sw.js"));
-  assert.ok(!publicFiles.some((f) => /\.js$/.test(f) && f !== "firebase-messaging-sw.js"), "no additional service worker");
+  const scripts = publicFiles.filter((f) => /\.(js|mjs|cjs)$/.test(f));
+  assert.deepEqual(scripts, ["firebase-messaging-sw.js", "sw.js"], "only the Firebase worker and the T8 shell worker");
 });
 
 // ---- UI: truthfulness, no fake data, no storage, no automatic location ------------------------
@@ -417,12 +430,13 @@ test("critical alerts use role=alert and every responder can publish at any seve
 
 // ---- housekeeping -----------------------------------------------------------------------------
 
-test("T7 handoff retired, T8 handoff and context section present; FCM recorded as deferred", () => {
+test("T7 and T8 handoffs retired, post-T8 handoff and context section present; FCM recorded as deferred", () => {
   assert.equal(existsSync("T7_HANDOFF.md"), false, "T7_HANDOFF.md is retired");
-  assert.equal(existsSync("T8_HANDOFF.md"), true);
+  assert.equal(existsSync("T8_HANDOFF.md"), false, "T8_HANDOFF.md is retired (replaced by POST_T8_HANDOFF.md)");
+  assert.equal(existsSync("POST_T8_HANDOFF.md"), true);
   const context = read("AGENT_IMPLEMENTATION_CONTEXT.md");
   assert.match(context, /^## 22\. T7/m);
   assert.match(context, /M5[^\n]*(deferred|excluded)/i);
-  const handoff = read("T8_HANDOFF.md");
+  const handoff = read("POST_T8_HANDOFF.md");
   assert.match(handoff, /FCM[^\n]*(excluded|not implemented|deferred)/i);
 });

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>RapidAID is offline</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --card: #f6f7f9;
+        --border: #dfe3e8;
+        --text: #0b0f19;
+        --muted: #5b6472;
+        --accent: #2d5bf0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0e17;
+          --card: #0f1420;
+          --border: #1e2636;
+          --text: #f4f6f9;
+          --muted: #9aa5b5;
+          --accent: #7f9cff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        width: 100%;
+        max-width: 480px;
+        padding: 28px 24px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        text-align: center;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 16px 0 8px;
+        font-size: 1.4rem;
+      }
+      p {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      p.strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      a.retry {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 10px 20px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #ffffff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="RapidAID" width="72" height="72" />
+      <h1>You are offline</h1>
+      <p>
+        RapidAID could not load this page because this device has no connection, and the page has
+        not been saved on this device yet.
+      </p>
+      <p>
+        Reports already saved on this device stay saved here and are sent the next time RapidAID
+        is opened with a connection. Alerts you saw earlier may be out of date.
+      </p>
+      <p class="strong">
+        RapidAID cannot confirm that help has been requested while you are offline. If you are in
+        danger, contact local emergency services by phone if you can.
+      </p>
+      <a class="retry" href="/">Try again</a>
+    </main>
+  </body>
+</html>
