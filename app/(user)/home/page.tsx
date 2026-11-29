@@ -8,6 +8,7 @@ import { ReportForm } from "@/components/citizen/report-form";
 import { RequestHistorySection } from "@/components/citizen/request-history-section";
 import { BePreparedSection } from "@/components/citizen/be-prepared-section";
 import { CitizenFooter } from "@/components/citizen/citizen-footer";
+import { AlertFeed } from "@/components/citizen/alert-feed";
 import { RoleGate } from "@/components/layout/RoleGate";
 import { useAuth } from "@/lib/firebase/auth";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/lib/firebase/firestore";
 import { useSubmissions } from "@/lib/hooks/use-submissions";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
+import { useActiveAlerts } from "@/lib/hooks/use-active-alerts";
 import type { ReportCategory } from "@/lib/constants/report";
 import type { CitizenRequest } from "@/lib/types/citizen-request";
 import { mergeFailedSubmissions, summarizeSync } from "@/lib/utils/report-sync";
@@ -31,6 +33,7 @@ export default function CitizenDashboardPage() {
 
   const online = useOnlineStatus();
   const submissions = useSubmissions();
+  const alerts = useActiveAlerts();
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -78,9 +81,13 @@ export default function CitizenDashboardPage() {
   return (
     <RoleGate allowedRoles={["victim", "admin"]}>
       <div className="flex min-h-screen flex-col bg-subtle">
-        <CitizenHeader syncSummary={syncSummary} />
+        <CitizenHeader
+          syncSummary={syncSummary}
+          alertSummary={{ loaded: alerts.status === "ready", count: alerts.count, critical: alerts.criticalCount }}
+        />
 
         <main className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-5 py-8 sm:px-6 sm:py-10">
+          <AlertFeed alerts={alerts} online={online} />
           <EmergencyCtaCard
             syncSummary={syncSummary}
             onRetryFailed={() => retryFailedSubmissions()}

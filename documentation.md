@@ -40,7 +40,7 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 - **Multi-language input** — on-device translation normalizes input in any language before classification, so language is never a barrier during a crisis
 - **Offline queueing** — reports are stored locally and automatically sync to the cloud the moment connectivity returns
 - **Status tracker** — "Received → In Progress → Help Dispatched" visibility for the person who filed the report
-- **Disaster notification feed** — real-time alerts (evacuation zones, shelter locations, danger updates) pushed from responders to nearby users
+- **Public alert feed** — alerts published by responders (evacuation zones, shelter locations, danger updates) that every signed-in user can read on the home page. It is a feed, not push: nothing is sent to devices, and on an offline device it shows only alerts received earlier, labelled as possibly out of date
 
 ### Medical Dashboard
 - Live, urgency-sorted queue of medical-category reports
@@ -52,7 +52,7 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 - Likely duplicates (same category, within 30 minutes and 0.5 km) are linked by the server only when unambiguous, grouped under their primary report with a counter and a "Show all" option; uncertain cases go to human review; SOS reports are never linked
 - Mark reports in-progress / resolved
 - Same auto-escalation logic as the Medical dashboard
-- Push disaster alerts out to the User app's notification feed
+- Publish public alerts to the User app's alert feed and cancel them (every responder, any severity; feed only, no push)
 
 ## 5. Value Proposition
 
@@ -101,7 +101,7 @@ Feed      Dashboard  Dashboard
 | Auth | Firebase Authentication. Roles (victim / medical / rescue / admin) are signed custom claims, provisioned by an administrator with `scripts/set-role.mjs`; never self-assigned |
 | Security | Firebase App Check |
 | Offline / PWA | next-pwa (service worker, offline caching) |
-| Notifications | Firebase Cloud Messaging |
+| Alerts | Firestore alert feed written by server routes (`/api/alerts`). Push notifications / Firebase Cloud Messaging are not implemented (deferred beyond T7) |
 | Automation | Next.js server route `/api/system/sweep` (Admin SDK) called by cron-job.org every 5 minutes, with a dashboard backup trigger. Spark plan: no Cloud Functions. |
 | Maps | Leaflet + OpenStreetMap tiles (citizen report location picker and the read-only responder incident maps) |
 | Config | Firebase Remote Config |
@@ -112,6 +112,19 @@ Feed      Dashboard  Dashboard
 RapidAID is a **routing and triage tool for human responders** — it never makes medical decisions, never tells a user "help is coming," and never replaces professional judgment. Its job is to structure and prioritize information so human teams can act faster. All demo data used in our video and repository is simulated; no real victim data is used.
 
 **Access control.** New accounts are always citizens. Only a trusted administrator can grant a responder or admin role (`node scripts/set-role.mjs`, Firebase Admin SDK). Firestore rules and server routes read the role only from the signed token claim. Citizens create reports directly in Firestore (offline-capable) in the initial `received` state only; responders change reports exclusively through authenticated server routes (`PATCH /api/reports/[id]`) that enforce dashboard ownership and valid status transitions and record the responder's verified UID.
+
+## 8A. Public alerts (T7)
+
+Responders publish **public alerts** to an alert feed that every signed-in user can read. T7 is the feed only: **there are no push notifications and no FCM** (deferred beyond T7), so nothing is sent to devices and RapidAID never claims an alert was delivered.
+
+- **Who can publish / cancel:** any responder (medical, rescue, admin) can publish an alert of any severity (`info`, `warning`, `critical`) and cancel any alert. The server checks the role claim on every request. Alerts cannot be edited after publishing.
+- **Routes:** `POST /api/alerts` (publish, responder), `PATCH /api/alerts/[id]` with `{"action":"cancel","reason"?}` (cancel, responder, idempotent), and `GET /api/alerts` (public, at most 50 active alerts, allowlisted fields, `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`). Browsers never write alerts to Firestore.
+- **Public vs private data:** `alerts/{alertId}` is public and holds the alert text, severity, area, optional circle, `geoCells`, `active`, a role label (`issuedBy`, e.g. "Medical responder"), `createdAt` and `expiresAt`. The creator's UID and name, and who cancelled and why, live only in the server-only `alertAudit/{alertId}` collection (no client access; Firestore's default deny applies).
+- **Limits:** title 3-120 characters, message 3-1000, area label up to 120, plain text only (control characters are rejected), request body at most 8 KB. Duration 15 minutes to 7 days (default 24 hours; the form offers 1 h, 6 h, 24 h, 72 h, 7 days). Radius 0.1-25 km.
+- **Geographic targeting:** a circle (coordinates + radius, given together) is stored with `geoCells`, ids `g{latIdx}_{lngIdx}` on a 0.2-degree grid that cover the circle's bounding box (longitude span widens with latitude; the antimeridian wraps; circles touching a pole or needing more than 64 cells are rejected). An alert with only an area label has no circle and is **feed-only**. The feed never hides an alert because of where you are; distance is shown only if you press "Show distance from my location".
+- **Idempotent publishing:** the dialog sends a `requestId`; the alert id is derived from the verified UID and the `requestId`, so a retry returns the existing alert instead of creating another.
+- **Offline behaviour:** Firestore's persistent cache can show only the alerts this device received while it was online. An offline device cannot receive new alerts, and cached alerts are labelled as possibly out of date. "No active alerts" never means there is no danger.
+- **Deployment:** no new environment variable, dependency, index or rule is needed (the existing single-field `expiresAt` index serves the query; `alertAudit` is covered by default deny). Redeploy the application only.
 
 ## 9. Setup & Running Locally
 
@@ -132,7 +145,7 @@ npm run dev
 ```
 
 **Firebase project setup required:**
-1. Create a Firebase project, enable Firestore, Authentication, Cloud Messaging, App Check, and Firebase AI Logic (Gemini Developer API or Vertex AI backend).
+1. Create a Firebase project, enable Firestore, Authentication, App Check, and Firebase AI Logic (Gemini Developer API or Vertex AI backend).
 2. Enable App Check with the **reCAPTCHA Enterprise** provider (production domain only) and register a debug token for localhost (open `/ai-check` as an admin, click *Get AI suggestion* once and copy the token from the browser console). Enforce App Check for Firebase AI Logic only, never for Firestore or Authentication.
 3. Stay on the **Spark** plan and the Gemini Developer API free tier (no billing account, no Cloud Functions). Auto-escalation and duplicate processing use the Next.js server route `POST /api/system/sweep` plus an external HTTP cron (cron-job.org, `CRON_SECRET`), implemented in T6 (not real-time; needs the escalation index deployed).
 4. Deploy Firestore security rules and indexes from the repo (`firebase deploy --only firestore`).

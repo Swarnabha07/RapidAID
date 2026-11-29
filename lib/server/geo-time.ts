@@ -3,7 +3,12 @@
  * Haversine distance. No Firebase import, so they run in route handlers and in plain node tests.
  */
 
-const EARTH_RADIUS_KM = 6371.0088;
+import { haversineKm, isValidCoordinate, type LatLng } from "@/lib/utils/geo";
+
+// T7: the pure geographic helpers moved to the browser-safe lib/utils/geo.ts; re-exported here so
+// every T6 server import keeps working unchanged.
+export { haversineKm, isValidCoordinate };
+export type { LatLng };
 
 /** Epoch milliseconds from a Firestore/Admin Timestamp, Date, number or ISO string; else null. */
 export function toMillis(value: unknown): number | null {
@@ -44,38 +49,10 @@ export function toMillis(value: unknown): number | null {
   return null;
 }
 
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
-
-export function isValidCoordinate(lat: unknown, lng: unknown): boolean {
-  return (
-    typeof lat === "number" &&
-    typeof lng === "number" &&
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180
-  );
-}
-
 /** The report's coordinates when present and valid; null for missing/legacy/invalid locations. */
 export function coordinatesOf(report: Record<string, unknown>): LatLng | null {
   const loc = report.location;
   if (typeof loc !== "object" || loc === null) return null;
   const { lat, lng } = loc as { lat?: unknown; lng?: unknown };
   return isValidCoordinate(lat, lng) ? { lat: lat as number, lng: lng as number } : null;
-}
-
-/** Great-circle distance in kilometres. */
-export function haversineKm(a: LatLng, b: LatLng): number {
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(b.lat - a.lat);
-  const dLng = rad(b.lng - a.lng);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }

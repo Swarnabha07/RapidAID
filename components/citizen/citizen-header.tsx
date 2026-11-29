@@ -2,11 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth";
+import { AlertBell, type AlertBellSummary } from "@/components/citizen/alert-bell";
 import type { SyncSummary } from "@/lib/utils/report-sync";
 
-export function CitizenHeader({ syncSummary }: { syncSummary?: SyncSummary }) {
+export function CitizenHeader({
+  syncSummary,
+  alertSummary,
+}: {
+  syncSummary?: SyncSummary;
+  alertSummary: AlertBellSummary;
+}) {
   const { user, profile, signOutUser } = useAuth();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -79,13 +86,7 @@ export function CitizenHeader({ syncSummary }: { syncSummary?: SyncSummary }) {
             )}
           </span>
 
-          <button
-            aria-label="Notifications"
-            className="relative flex h-10 w-10 items-center justify-center rounded-md border border-black/8 text-text-secondary hover:bg-subtle"
-          >
-            <Bell size={17} />
-            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-critical" />
-          </button>
+          <AlertBell summary={alertSummary} />
 
           <div className="hidden flex-col items-end text-right sm:flex">
             <span className="max-w-[140px] truncate text-[13px] font-semibold text-text-primary">

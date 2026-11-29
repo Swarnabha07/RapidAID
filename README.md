@@ -108,7 +108,7 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 - 📶 Offline report queue
 - 🔄 Automatic synchronization
 - 📍 Emergency status tracking
-- 🔔 Disaster alerts
+- 🔔 Public alert feed (published by responders; offline shows only previously received alerts)
 
 </td>
 <td width="33%" valign="top">
@@ -131,7 +131,7 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 - 📍 Location-based reports
 - 🔁 Duplicate report detection
 - ⏱️ Automatic escalation
-- 📣 Emergency notifications
+- 📣 Publish and cancel public alerts (feed only, no push)
 - 🤝 Rescue team coordination
 
 </td>
@@ -293,7 +293,7 @@ npm run build
 4. Configure **Firebase Authentication** and the required sign-in providers.
 5. Configure **Firebase App Check** with the **reCAPTCHA Enterprise** provider for your production domain (never add `localhost` to the key). Register a debug token for localhost (run the app, open `/ai-check` as an admin, click *Get AI suggestion* once, copy the token printed in the browser console, add it under App Check -> Manage debug tokens). Enforce App Check for **Firebase AI Logic only**: never for Cloud Firestore or Authentication.
 6. Set up **Firebase AI Logic** with the **Gemini Developer API** (free tier, no billing account). If your browser API key has an API allow-list, include the Firebase AI Logic and Firebase App Check APIs.
-7. Configure Firebase Cloud Messaging if notifications are implemented.
+7. Push notifications / Firebase Cloud Messaging are **not** implemented (deferred beyond T7). Public alerts (T7) need no extra Firebase setting.
 8. Automatic escalation and duplicate processing run on the free tier: the server route `POST /api/system/sweep`, called every 5 minutes by an external scheduler (cron-job.org) with `Authorization: Bearer <CRON_SECRET>` (a random secret of at least 32 characters, set only as a server environment variable in Vercel; if it is missing or too short the route is disabled). Open responder dashboards also trigger it as a backup. It is not real-time. Cloud Functions are **not** used.
    - Critical reports unacknowledged for 10 minutes and high reports unacknowledged for 20 minutes are escalated automatically (normal reports are not). Duplicates are linked only when the match is unambiguous (same category, within 30 minutes and 0.5 km); everything uncertain goes to human review, and SOS reports are never linked.
    - Deploy `firestore.indexes.json` before relying on the sweep: the escalation query needs the `(status, escalated, urgency, createdAt)` index and fails clearly without it.
@@ -326,6 +326,21 @@ For browser-based Gemini Nano integration, verify Chrome's built-in AI availabil
 - The role lives in a signed **custom claim** on the user's ID token. Firestore Security Rules and the server API routes trust that claim only, never the editable `users/{uid}` document. After a role change the user must sign in again.
 - Citizens create reports directly in Firestore (so offline persistence works), but only in the initial `received` state. **All responder actions** (acknowledge, assign, escalate, resolve) go through authenticated Next.js server routes that check the role, the dashboard, and the allowed status transition.
 - Deploy the rules after pulling changes: `firebase deploy --only firestore:rules`.
+
+---
+
+### 📣 Public alerts (T7)
+
+Responders publish **public alerts** to an alert feed that every signed-in user can read. T7 is the feed only: **there are no push notifications and no FCM** (deferred beyond T7), so nothing is sent to devices and RapidAID never claims an alert was delivered.
+
+- **Who can publish / cancel:** any responder (medical, rescue, admin) can publish an alert of any severity (`info`, `warning`, `critical`) and cancel any alert. The server checks the role claim on every request. Alerts cannot be edited after publishing.
+- **Routes:** `POST /api/alerts` (publish, responder), `PATCH /api/alerts/[id]` with `{"action":"cancel","reason"?}` (cancel, responder, idempotent), and `GET /api/alerts` (public, at most 50 active alerts, allowlisted fields, `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`). Browsers never write alerts to Firestore.
+- **Public vs private data:** `alerts/{alertId}` is public and holds the alert text, severity, area, optional circle, `geoCells`, `active`, a role label (`issuedBy`, e.g. "Medical responder"), `createdAt` and `expiresAt`. The creator's UID and name, and who cancelled and why, live only in the server-only `alertAudit/{alertId}` collection (no client access; Firestore's default deny applies).
+- **Limits:** title 3-120 characters, message 3-1000, area label up to 120, plain text only (control characters are rejected), request body at most 8 KB. Duration 15 minutes to 7 days (default 24 hours; the form offers 1 h, 6 h, 24 h, 72 h, 7 days). Radius 0.1-25 km.
+- **Geographic targeting:** a circle (coordinates + radius, given together) is stored with `geoCells`, ids `g{latIdx}_{lngIdx}` on a 0.2-degree grid that cover the circle's bounding box (longitude span widens with latitude; the antimeridian wraps; circles touching a pole or needing more than 64 cells are rejected). An alert with only an area label has no circle and is **feed-only**. The feed never hides an alert because of where you are; distance is shown only if you press "Show distance from my location".
+- **Idempotent publishing:** the dialog sends a `requestId`; the alert id is derived from the verified UID and the `requestId`, so a retry returns the existing alert instead of creating another.
+- **Offline behaviour:** Firestore's persistent cache can show only the alerts this device received while it was online. An offline device cannot receive new alerts, and cached alerts are labelled as possibly out of date. "No active alerts" never means there is no danger.
+- **Deployment:** no new environment variable, dependency, index or rule is needed (the existing single-field `expiresAt` index serves the query; `alertAudit` is covered by default deny). Redeploy the application only.
 
 ---
 
