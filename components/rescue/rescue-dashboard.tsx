@@ -10,17 +10,22 @@ import { IncidentWorkspace } from "@/components/rescue/incident-workspace";
 import { TeamAllocation } from "@/components/rescue/team-allocation";
 import { AcknowledgementWatch } from "@/components/rescue/acknowledgement-watch";
 import { OperationalActivity } from "@/components/rescue/operational-activity";
+import { AlertPanel } from "@/components/responder/alert-panel";
 import { QueueEmpty, QueueError, QueueLoading, QueueNotices } from "@/components/responder/queue-state";
 import { RESCUE_VIEW, type RescueIncident } from "@/lib/types/rescue";
 import { subscribeToRescueQueue } from "@/lib/firebase/firestore";
 import { useResponderQueue } from "@/lib/hooks/use-responder-queue";
 import { useNow } from "@/lib/hooks/use-now";
+import { useActiveAlerts } from "@/lib/hooks/use-active-alerts";
+import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 import { useSweepBackup } from "@/lib/hooks/use-sweep-backup";
 import { LIVE_STATE_TEXT, liveStateOf } from "@/lib/utils/responder-view";
 
 export function RescueDashboard() {
   const { state, retry } = useResponderQueue<RescueIncident>(subscribeToRescueQueue);
   const now = useNow();
+  const alerts = useActiveAlerts();
+  const online = useOnlineStatus();
   const backup = useSweepBackup();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -35,7 +40,10 @@ export function RescueDashboard() {
       <RescueSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <RescueHeader liveState={liveState} />
+        <RescueHeader
+          liveState={liveState}
+          alertSummary={{ loaded: alerts.status === "ready", count: alerts.count, critical: alerts.criticalCount }}
+        />
 
         <main className="flex-1 space-y-4 p-4 sm:p-6">
           <div>
@@ -46,6 +54,8 @@ export function RescueDashboard() {
           </div>
 
           <QueueNotices fromCache={ready && state.fromCache} truncated={state.truncated} skipped={state.skipped} />
+
+          <AlertPanel alerts={alerts} online={online} />
 
           <OperationsStats incidents={incidents} loaded={ready} now={now} />
 

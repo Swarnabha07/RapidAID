@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Bell, ShieldCheck, LogOut } from "lucide-react";
+import { Search, ShieldCheck, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth";
 import { LiveIndicator } from "@/components/responder/queue-state";
+import { ResponderAlertBell, type ResponderAlertSummary } from "@/components/responder/alert-panel";
 import { responderLabel } from "@/lib/utils/action-errors";
 import type { LiveState } from "@/lib/utils/responder-view";
 
-export function RescueHeader({ liveState }: { liveState: LiveState }) {
+export function RescueHeader({
+  liveState,
+  alertSummary,
+}: {
+  liveState: LiveState;
+  alertSummary: ResponderAlertSummary;
+}) {
   const { user, role, signOutUser } = useAuth();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -55,15 +62,7 @@ export function RescueHeader({ liveState }: { liveState: LiveState }) {
       <div className="ml-auto flex items-center gap-4 md:ml-0">
         <LiveIndicator state={liveState} />
 
-        <button
-          type="button"
-          disabled
-          aria-label="Notifications (not available yet)"
-          title="Notifications are not available yet"
-          className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-md text-text-inverse-muted opacity-50"
-        >
-          <Bell size={17} />
-        </button>
+        <ResponderAlertBell summary={alertSummary} />
 
         <div className="hidden items-center gap-2.5 sm:flex">
           <div className="text-right leading-tight">

@@ -9,17 +9,22 @@ import { FieldMap } from "@/components/dashboard/field-map";
 import { EscalationWatch } from "@/components/dashboard/escalation-watch";
 import { ActivityTrail } from "@/components/dashboard/activity-trail";
 import { IncidentDetailPanel } from "@/components/dashboard/incident-detail-panel";
+import { AlertPanel } from "@/components/responder/alert-panel";
 import { QueueEmpty, QueueError, QueueLoading, QueueNotices } from "@/components/responder/queue-state";
 import type { Incident } from "@/lib/types/incident";
 import { subscribeToMedicalQueue } from "@/lib/firebase/firestore";
 import { useResponderQueue } from "@/lib/hooks/use-responder-queue";
 import { useNow } from "@/lib/hooks/use-now";
+import { useActiveAlerts } from "@/lib/hooks/use-active-alerts";
+import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 import { useSweepBackup } from "@/lib/hooks/use-sweep-backup";
 import { liveStateOf } from "@/lib/utils/responder-view";
 
 export function MedicalDashboard() {
   const { state, retry } = useResponderQueue<Incident>(subscribeToMedicalQueue);
   const now = useNow();
+  const alerts = useActiveAlerts();
+  const online = useOnlineStatus();
   const backup = useSweepBackup();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -33,10 +38,15 @@ export function MedicalDashboard() {
       <DashboardSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <DashboardHeader liveState={liveStateOf(state)} />
+        <DashboardHeader
+          liveState={liveStateOf(state)}
+          alertSummary={{ loaded: alerts.status === "ready", count: alerts.count, critical: alerts.criticalCount }}
+        />
 
         <main className="flex-1 space-y-4 p-4 sm:p-6">
           <QueueNotices fromCache={ready && state.fromCache} truncated={state.truncated} skipped={state.skipped} />
+
+          <AlertPanel alerts={alerts} online={online} />
 
           <OperationsOverview incidents={incidents} loaded={ready} now={now} />
 
