@@ -63,11 +63,11 @@ Because during a disaster, offline operation isn't an edge case — it's a neces
 
 <div align="center">
 
-[![RapidAID — Offline-First AI Disaster Response Platform](https://img.youtube.com/vi/Oe5_04JNkho/maxresdefault.jpg)](https://youtu.be/Oe5_04JNkho)
+[![RapidAID — Offline-First AI Disaster Response Platform](https://img.youtube.com/vi/8WueqLodXIs/maxresdefault.jpg)](https://youtu.be/8WueqLodXIs)
 
-**[▶ Watch the RapidAID Demo on YouTube](https://youtu.be/Oe5_04JNkho)**
+**[▶ Watch the RapidAID Demo on YouTube](https://youtu.be/8WueqLodXIs)**
 
-Watch it at 0.65x speed 
+Watch it at 0.75x speed for better experience
 
 *See how RapidAID enables emergency reporting, AI-assisted triage, offline-first functionality, and responder coordination.*
 
