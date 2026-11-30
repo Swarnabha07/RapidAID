@@ -58,9 +58,23 @@ No report is ever stored as AI-processed: every report keeps `processedBy: "manu
 
 Because during a disaster, offline operation isn't an edge case — it's a necessity.
 
+
 ## 🎬 Demo Video
 
-The demo video link will be added here once it is recorded. The planned walkthrough is in [`DEMO_CHECKLIST.md`](./DEMO_CHECKLIST.md).
+<div align="center">
+
+[![RapidAID — Offline-First AI Disaster Response Platform](https://img.youtube.com/vi/Oe5_04JNkho/maxresdefault.jpg)](https://youtu.be/Oe5_04JNkho)
+
+**[▶ Watch the RapidAID Demo on YouTube](https://youtu.be/Oe5_04JNkho)**
+
+Watch it at 0.65x speed 
+
+*See how RapidAID enables emergency reporting, AI-assisted triage, offline-first functionality, and responder coordination.*
+
+</div>
+
+The planned walkthrough is available in [`DEMO_CHECKLIST.md`](./DEMO_CHECKLIST.md).
+
 
 ---
 
