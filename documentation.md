@@ -140,6 +140,19 @@ Responders publish **public alerts** to an alert feed that every signed-in user 
 
 `scripts/seed-firestore.mjs` (data in `scripts/seed-data.mjs`) seeds clearly labelled simulated records into a **development** Firebase project: create-only, ids prefixed `seed-`, canonical schemas, fictional Kolkata coordinates, no AI provenance and no photos. It does not touch Authentication accounts, claims or `users` documents unless `SEED_CREATE_TEST_USERS=yes` is set (new accounts only). Use `SEED_DRY_RUN=yes` first. `DEMO_CHECKLIST.md` lists the demonstration steps.
 
+### Test accounts
+
+For demoing or QA against a development Firebase project, one account per role:
+
+| Role | Email | Password |
+|---|---|---|
+| Victim / citizen | `victim@rapidaid.test` | `RapidAid123!` |
+| Medical | `medic@rapidaid.test` | `RapidAid123!` |
+| Rescue | `rescue@rapidaid.test` | `RapidAid123!` |
+| Admin | `admin@rapidaid.test` | `RapidAid123!` |
+
+These are development/demo credentials only — never use them, or this password, in a production Firebase project.
+
 
 ## 9. Setup & Running Locally
 
