@@ -1,6 +1,6 @@
 # RapidAID demo checklist (T8)
 
-Executable steps for the hackathon demonstration and for the desktop Chrome end-to-end check. Everything here uses **simulated data only**. Nothing in this file contains a credential: test-account passwords come from your own password store.
+Executable steps for a live demonstration and for the desktop Chrome end-to-end check. (Written for the #BuildHybridAI hackathon, whose judging has ended; a recorded demo is linked from the README.) Everything here uses **simulated data only**. Nothing in this file contains a credential: test-account passwords come from your own password store.
 
 ## 0. Ground rules
 
@@ -8,7 +8,7 @@ Executable steps for the hackathon demonstration and for the desktop Chrome end-
 - Seed **only a development project**. Never run the seed script against the production project (the script refuses the project named in `.firebaserc` unless you override it; do not override it).
 - Never write test data to the production Firebase project for rehearsal. If you have no separate development project, skip seeding and create a couple of reports by hand, or use the Firebase emulator.
 - Stay on Firebase Spark and the Gemini free tier. Do not link a billing account.
-- **Say these limits out loud** (they are true, and judges notice honesty): push is not implemented, so alerts appear only in the app; a device must open RapidAID online and reload once before the offline shell works (the first visit only installs it); maps are blank offline; AI only suggests and a person confirms; RapidAID never promises that help is coming.
+- **Say these limits out loud** (they are true): push is not implemented, so alerts appear only in the app; a device must open RapidAID online and reload once before the offline shell works (the first visit only installs it); maps are blank offline; AI only suggests and a person confirms; RapidAID never promises that help is coming.
 
 ## 1. One day before
 

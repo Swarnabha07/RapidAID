@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F2027,50:203A43,100:2C5364&height=230&section=header&text=RapidAID&fontSize=75&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Disaster%20Response%20That%20Works%20When%20Nothing%20Else%20Does&descAlignY=60&descSize=19" width="100%" alt="RapidAID animated header"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F2027,50:203A43,100:2C5364&height=230&section=header&text=RapidAID&fontSize=75&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Offline-First%20Disaster%20Reporting%20and%20Response&descAlignY=60&descSize=19" width="100%" alt="RapidAID animated header"/>
 
 <br/>
 
@@ -73,7 +73,7 @@ Watch it at 0.75x speed for better experience
 
 </div>
 
-The planned walkthrough is available in [`DEMO_CHECKLIST.md`](./DEMO_CHECKLIST.md).
+The run-of-show for a live demonstration is in [`DEMO_CHECKLIST.md`](./DEMO_CHECKLIST.md).
 
 
 ---
@@ -187,7 +187,7 @@ Duplicate detection and escalation are **not** AI: they are rule-based server pr
 
 ### Architecture principles
 
-- **Offline-first:** Core reporting functionality remains accessible without internet connectivity.
+- **Offline-first:** once the app has loaded (or its page is stored by the offline shell), a report can be written without a connection. It is saved on the device and reaches responders only after it syncs.
 - **Hybrid intelligence:** Local and cloud inference serve different processing requirements.
 - **Real-time synchronization:** Firestore distributes updates to connected dashboards.
 - **Role-based access:** Users, medical personnel, and rescue teams receive appropriate permissions.

@@ -5,7 +5,7 @@ Read `AGENT_IMPLEMENTATION_CONTEXT.md` first (sections 1, 3, 17, 22 and 23 matte
 ## State
 - T1 to T7 are COMPLETED, merged and deployed. T6's production cron sweep was verified. T7 was merged through PR #10, deployed and production-tested by the owner (owner-confirmed; the agent cannot see production).
 - After T7 the owner added: the Leaflet map on the landing page (fictional Kolkata markers, OpenStreetMap tiles), new favicon and logo, `leaflet` and `@types/leaflet` in `package.json`, and a branding-only change to `public/firebase-messaging-sw.js`. Baseline for T8 was commit `49c5bbb` (`feat: update landing page and application branding`).
-- **T8 is implemented in `RAPIDAID_T8_IMPLEMENTATION.patch` and is NOT merged or deployed until the owner applies, verifies and merges it. Never claim it is live.**
+- **T8 is completed and merged** through PR #11 (merge commit `08840e1`). **Production deployment and verification are unconfirmed; do not claim it is live.** *(Updated 2026-12-30; this file originally described T8 as awaiting merge.)*
 - **FCM / push notifications are NOT implemented.** No push, no FCM sending, no VAPID variable, no `pushSubscriptions`, no push route.
 
 ## What T8 added
@@ -60,10 +60,11 @@ See `AGENT_IMPLEMENTATION_CONTEXT.md` section 23.9 for the exact counts and comm
 - Firestore's response to a duplicate `createDocument` is documented as HTTP 409 `ALREADY_EXISTS`; the seed treats 409 as "skipped". This was exercised against a mock, not the live API.
 - First offline visit is impossible; maps are blank offline; cached navigations are keyed by pathname.
 - `public/RapidAID logo.png` and `app/favicon.ico` are the same 1920x1795, 407 KB PNG (the `.ico` is a mislabelled PNG). Left alone (no redesign); worth resizing later.
-- The README demo-video link was a placeholder and was removed; add the real link after recording.
-- Open owner items from earlier handoffs remain (test-account password rotation, deployed rules/indexes/App Check state, hackathon deadline, `maxDuration = 60` on the owner's plan).
+- The README now links a demo video (added after T8; not viewed by the agent).
+- Open owner items from earlier handoffs remain (deployed rules/indexes/App Check state, `maxDuration = 60` on the owner's plan). The test-account passwords have been changed (owner-confirmed 2026-12-30).
 
 ## Future FCM / push (not part of T8 unless the owner asks)
+*Update 2026-12-30: the current plan and records are in section 24 of `AGENT_IMPLEMENTATION_CONTEXT.md`, which supersedes the notes below (FIDs replace `getToken`).*
 Needs its own plan: permission UX, VAPID key, `pushSubscriptions` (or equivalent; several tokens per user), a **separate service-worker scope** (see the hazard above), recipient selection using `geoCells` and `isWithinAlert`, honest delivery wording (never "delivered" without confirmation), a rules and index review, and updating the existing 10.13-compat worker.
 
 ## Working rules (from the context file)

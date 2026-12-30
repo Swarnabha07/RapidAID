@@ -14,7 +14,7 @@ Most disaster-response software assumes a stable internet connection. That assum
 
 ## 2. Our Solution
 
-**RapidAID** is a web app that lets people report emergencies (medical, water, shelter, missing persons) **instantly, even with zero or intermittent connectivity** — and routes those reports to the right responders the moment a connection is available.
+**RapidAID** is a web app that lets people report emergencies (medical, water, shelter, missing persons) over **intermittent or no connectivity**, and routes those reports to the right responders after they sync. The app must already be open, or its page stored by the offline shell; a saved report reaches no responder until a connection returns.
 
 Where it helps, it uses **Firebase AI Logic's hybrid inference** as an optional, advisory helper in the full report form: Gemini Nano in supported desktop Chrome is tried first, and cloud Gemini is used otherwise. The person always confirms or overrides the suggestion. Saving and sending a report never depends on AI.
 
@@ -58,7 +58,7 @@ Firebase AI Logic is called directly in the client (Web SDK) for on-device infer
 
 ## 5. Value Proposition
 
-- **For victims:** a way to ask for help that works even when nothing else does — no signal required to be heard.
+- **For victims:** a way to record a request for help without a signal: the report is saved on the device and sent when the app is next open with a connection. Until it is sent, no responder has received it.
 - **For responders:** a single, prioritized, de-duplicated view of need across a disaster zone, instead of fragmented calls, texts, and rumors.
 - **For organizations (NGOs, hospitals, rescue coordination):** faster triage, fewer missed critical cases (via auto-escalation), and a structured record of every request for after-action review.
 
@@ -142,16 +142,16 @@ Responders publish **public alerts** to an alert feed that every signed-in user 
 
 ### Test accounts
 
-For demoing or QA against a development Firebase project, one account per role:
+For demoing or QA there is one account per role. Passwords are not published in this repository; the owner keeps them privately.
 
-| Role | Email | Password |
-|---|---|---|
-| Victim / citizen | `victim@rapidaid.test` | `RapidAid123!` |
-| Medical | `medic@rapidaid.test` | `RapidAid123!` |
-| Rescue | `rescue@rapidaid.test` | `RapidAid123!` |
-| Admin | `admin@rapidaid.test` | `RapidAid123!` |
+| Role | Email |
+|---|---|
+| Victim / citizen | `victim@rapidaid.test` |
+| Medical | `medic@rapidaid.test` |
+| Rescue | `rescue@rapidaid.test` |
+| Admin | `admin@rapidaid.test` |
 
-These are development/demo credentials only — never use them, or this password, in a production Firebase project.
+Passwords published in earlier versions of this file have been changed (owner-confirmed). The old values remain in Git history and must never be reused.
 
 
 ## 9. Setup & Running Locally

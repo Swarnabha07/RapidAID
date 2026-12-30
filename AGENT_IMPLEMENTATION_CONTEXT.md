@@ -2,7 +2,7 @@
 
 > Self-contained handover for any future Claude / Codex agent. Read it fully before doing anything.
 > Update it after EVERY implementation iteration: keep earlier decisions, correct anything that became outdated, append progress.
-> Last updated: **2026-11-29, with the T8 (offline shell, seed/docs alignment, demo checklist) implementation patch. T1-T7 are COMPLETED, merged and deployed (T6: production cron sweep verified; T7: PR #10, deployed and production-tested; both owner-confirmed). T8 is implemented in a patch (`RAPIDAID_T8_IMPLEMENTATION.patch`) and counts as complete only after the owner applies, verifies and merges it. FCM / push notifications are NOT implemented and remain deferred.**
+> Last updated: **2026-12-30, with the FCM-0 (security and documentation) patch, based on `main` at `7ac1d91`. T1-T8 are COMPLETED and merged (T8: PR #11, merge commit `08840e1`). T1-T7 are deployed (T6: production cron sweep verified; T7: production-tested; owner-confirmed). T8 production deployment and verification are UNCONFIRMED. FCM / push notifications are NOT implemented; section 24 holds the approved plan and the current FCM record.**
 
 ## 0. Handover status at a glance
 
@@ -17,13 +17,17 @@
 | T6 — Process (dedupe), automatic escalation, real Escalation Watch | **Completed (owner-confirmed): merged into `main`, deployed, and the production cron sweep was verified.** Section 21 is the T6 record. |
 | T7 — Alerts (M1-M4, M6) | **Completed (owner-confirmed): implemented in `T7_IMPLEMENTATION.patch`, applied, committed, pushed and merged through PR #10, deployed, production-tested by the owner (355 tests, TypeScript and production build passed at merge).** **M5 (FCM/push) was excluded and is deferred (still not implemented).** Section 22 is the T7 record. |
 | Post-T7 frontend and branding (owner) | **Merged (`49c5bbb`, `feat: update landing page and application branding`).** Interactive Leaflet/OpenStreetMap map with fictional Kolkata markers on the landing page response overview, Leaflet CSS and popup styling, new favicon and RapidAID logo across navbar, footer, citizen header and both sidebars; `leaflet` and `@types/leaflet` in `package.json`/`package-lock.json`; `public/firebase-messaging-sw.js` changed by formatting plus the icon/badge moving to `/RapidAID logo.png` only (no push, no config change). |
-| T8 — Offline shell, seed/docs alignment, demo checklist | **Implemented in a patch (2026-11-29), awaiting owner review/apply/verification/merge.** Not merged, not deployed. Section 23 is the T8 record; `POST_T8_HANDOFF.md` is the practical handoff. Remaining after T8: FCM/push (own plan), owner items in 23.11. |
+| T8 — Offline shell, seed/docs alignment, demo checklist | **Completed and merged** through PR #11 (merge commit `08840e1`, 2026-11-29). **Production deployment and verification are unconfirmed.** Section 23 is the T8 record; `POST_T8_HANDOFF.md` is the practical handoff. *Historical note:* delivered as `RAPIDAID_T8_IMPLEMENTATION.patch` and described as not merged until the owner applied it. |
+| FCM-0 — Security and documentation | **Prepared as `RAPIDAID_FCM0_v2.patch` (2026-12-30), awaiting owner apply/commit.** Documentation only. Section 24. |
+| FCM-1 / FCM-2 — Push notifications | **Not started.** FCM-1 needs the owner's explicit approval of section 24.5. |
 
 - Baseline for the T3 patch (historical): GitHub `main` at commit **`4cf75f0`** (`Merge pull request #5 from Swarnabha07/feature/t2-canonical-schema`). The supplied source ZIP matched it (compared ignoring CRLF; the ZIP has no `.git` and omits `.env.example`, which exists on `main`).
 - **Anonymous emergency access exists**: see section 9. Preserve it.
 - **Firestore rules and indexes (T2) were deployed by the owner** after merge (owner-confirmed). The agent cannot read the deployed state. **T3 changes neither rules nor indexes.**
-- **Test accounts are retained** (owner decision, section 5). Do **not** delete them or rotate their passwords unless the owner explicitly approves.
+- **Test accounts are retained** (owner decision, section 5). Their publicly known passwords were changed by the owner (owner-confirmed 2026-12-30). Do **not** delete the accounts or change their passwords unless the owner explicitly approves.
 - **AI suggestions are a client-side advisory module (T3). T4 uses it in the full report form only (optional, per-field confirmation); one-tap SOS and Quick Start never touch AI. `/ai-check` stays admin-only.** No report is ever stored as AI-processed: every report is still `processedBy: "manual"`, `confidenceScore: null` (decision D1-A, section 3). The legacy `lib/firebase/ai.ts` was deleted in T3.
+
+> **How to read the records:** the table above is the current status. Phase sections below were written at implementation time, so wording in them such as "implemented in a patch", "not merged" or "counts as completed only after" is history, not current status.
 
 ## 1. Global rules for every future agent (prominent — follow all of them)
 
@@ -51,7 +55,7 @@
 
 ## 2. Project overview
 
-RapidAID: offline-first, AI-assisted disaster-response reporting and coordination web app for the Google #BuildHybridAI 2026 hackathon (Firebase AI Logic hybrid inference is the intended centrepiece; it is **not built yet**).
+RapidAID: offline-first, AI-assisted disaster-response reporting and coordination web app for the Google #BuildHybridAI 2026 hackathon (Firebase AI Logic hybrid inference is the intended centrepiece; it is **not built yet**). *(Status 2026-12-30: that wording predates T3. Hybrid inference is built and was verified in production; hackathon judging has ended.)*
 Repo: github.com/Swarnabha07/RapidAID · Live: rapid-aid-two.vercel.app · Firebase project id: `rapidaid-9c11e`.
 Roles: citizen (`victim`), `medical`, `rescue`, `admin`. The app assists human responders; it must never make autonomous medical decisions or promise that help is coming.
 
@@ -75,7 +79,7 @@ Key code: `lib/firebase/{config,auth,firestore,ai,messaging,admin,server-auth}.t
 - Process: plan -> approval -> code; one consolidated patch per task (T1..T8) with PowerShell apply commands.
 - Owner works on Windows (working tree CRLF, git index LF). Patches are LF; apply with `git apply --ignore-whitespace` (a plain `git apply` fails on CRLF files — verified in T1).
 - Read `AGENTS.md` and the installed Next docs (`node_modules/next/dist/docs/`) before touching Next code (this Next version has breaking changes). Already read in the audit: Route Handlers + Cache Components (GET handlers may be prerendered unless they use request/runtime/uncached data; `params` is a Promise; both `middleware.md` and `proxy.md` exist in this version).
-- Historical note: the original "exposed test credentials must not remain usable" constraint has been superseded by the owner's decision in section 5 (accounts retained, rotation deferred).
+- Historical note: the original "exposed test credentials must not remain usable" constraint has been superseded by the owner's decision in section 5 (accounts retained, rotation deferred). Update 2026-12-30: rotation is no longer deferred; the owner has changed the passwords (section 24).
 
 ### T2 decisions (owner-approved, 2026-11-24)
 1. Canonical constants in `lib/constants/report.ts`; browser-safe shared validation and report building in `lib/validation/report.ts`; `lib/server/report-security.ts` re-exports for compatibility.
@@ -153,8 +157,8 @@ D1-D11 are listed in section 22.2 (creator data only in server-only `alertAudit`
 | T4 Report intake UI (text form, Leaflet location picker, optional AI confirmation, non-blocking submit, real sync states) | **Completed; merged (owner-confirmed)** (section 16) |
 | T5 Responder actions and dashboards (real data only, truthful action feedback, `limit(100)`, shared Leaflet map; summaries deferred) | **Completed; merged (owner-confirmed)** (section 20) |
 | T6 Process (dedupe) + automatic escalation + sweep route + review UI + real Escalation Watch | **Completed; merged into `main`, deployed, production cron sweep verified (owner-confirmed)** (section 21) |
-| T7 Public alerts (create dialog, citizen feed, `geoCells`, cancellation, hardened GET; **no FCM**) | **Implemented in a patch (2026-11-29); completed after the owner applies, verifies and merges it** (section 22) |
-| T8 PWA shell, seed/docs alignment, demo checklist, end-to-end test | **implemented in a patch (section 23); owner applies and verifies** (`POST_T8_HANDOFF.md`) |
+| T7 Public alerts (create dialog, citizen feed, `geoCells`, cancellation, hardened GET; **no FCM**) | **Completed; merged (PR #10), deployed, production-tested (owner-confirmed)** (section 22) |
+| T8 PWA shell, seed/docs alignment, demo checklist, end-to-end test | **Completed; merged (PR #11, `08840e1`); production deployment and verification unconfirmed** (section 23) |
 
 ### Git history relevant to this handover (verified from GitHub, 2026-11-24)
 - Branches: `main`, `security/t1-lockdown` (tip `45fad82`), `feat/api-routes`, `feat/firebase-integration` (the last two are old).
@@ -162,9 +166,14 @@ D1-D11 are listed in section 22.2 (creator data only in server-only `alertAudit`
 - `39dfc47` — feat: support anonymous emergency report submissions (anonymous auth in the two citizen components, `getCurrentLocation`, `firebase.json` anonymous provider, the rules emulator test suite, `firebase.rules-test.json`, the `@firebase/rules-unit-testing` devDependency).
 - `f998cd7` — fix: connect emergency help buttons to anonymous authentication (`components/landing/emergency-help-button.tsx` and the landing navbar/hero/closing CTA). **This was `main` HEAD when T2 was written.**
 - The supplied source ZIP had identical content to `main@f998cd7` (compared ignoring CRLF; the ZIP has no `.git`).
+- *Added 2026-12-30 (read from GitHub):* `08840e1` is the merge of PR #11 (T8). `main` then advanced to `7ac1d91` (PR #12, which added `public/sitemap.xml` and a test-account table with passwords to `documentation.md`, and two README commits for the demo video).
 - `7091a9b` — feat: implement T2 canonical report schema; `4cf75f0` — Merge pull request #5 (`feature/t2-canonical-schema`). **`4cf75f0` was `main` HEAD when the T3 patch was written** (verified from a fresh GitHub clone; the ZIP matched it ignoring CRLF).
 
 ## 5. Test accounts and role audit (owner decision — supersedes the earlier "delete the test accounts" advice)
+
+> **Status update (2026-12-30, owner-confirmed):** the four passwords have been changed and are no longer published in current documentation. The text below is the earlier decision, kept as history.
+
+*Earlier decision (the retention part still applies; the rotation deferral is superseded):*
 
 **Decision (explicit, from the owner): retain all four existing test accounts, their existing Firebase Auth UIDs and their Firestore user documents. Do not delete them. Password rotation is intentionally deferred until the owner decides to do it.**
 
@@ -181,7 +190,7 @@ Two other existing Firebase accounts were **not** modified: `H7f71pzRUkVEhoHw3Yj
 - 6 Auth accounts checked. `medic`: claim `medical`, mirror `medical`. `rescue`: claim `rescue`, mirror `rescue`. `admin`: claim `admin`, mirror `admin`. No mismatches reported. The victim account did not appear in the elevated/mismatch output (`--list` prints only elevated or mismatched accounts).
 - **No role changes were made by this audit.** Do not change existing claims or mirrors unless a future audit shows a real mismatch and the owner approves.
 
-**Outstanding security risk (accepted for now):** the old test-account passwords were previously committed to the public Git history of the repository (in `scripts/seed-firestore.mjs`) and must be treated as permanently compromised. The `admin`, `medic` and `rescue` test accounts hold elevated roles, so anyone who found those passwords could sign in with those roles. Recommend rotating all four passwords later; **do not rotate or delete without explicit owner approval.**
+**Outstanding security risk (historical, as recorded before 2026-12-30; superseded by the status update at the top of this section):** the old test-account passwords were previously committed to the public Git history of the repository (in `scripts/seed-firestore.mjs`) and must be treated as permanently compromised. The `admin`, `medic` and `rescue` test accounts hold elevated roles, so anyone who found those passwords could sign in with those roles. Recommend rotating all four passwords later; **do not rotate or delete without explicit owner approval.** **Current:** the passwords have been changed (owner-confirmed); no further rotation is pending.
 
 ## 6. Local service-account setup (local only)
 
@@ -212,7 +221,7 @@ Modified in T1:
 - `lib/firebase/firestore.ts` — `acknowledgeReport`, `assignResponderUnit`, `escalateReportManual`, `resolveReport` keep their signatures (`responderName` ignored) and call the PATCH route through `sendReportAction`. They THROW on failure (dialogs still swallow errors — fix in T5).
 - `components/login/login-page.tsx`, `lib/types/user.ts` (`USER_ROLES`, `DEFAULT_ROLE`, `isUserRole`, `normalizeRole`), `scripts/seed-firestore.mjs` (no hard-coded passwords; requires `SEED_TEST_PASSWORD` and `SEED_CONFIRM_PROJECT`; seed data still uses the OLD schema and re-sets claims of existing users by email, so never run it against production), `.env.example`, `README.md`, `documentation.md` (security/role notes).
 
-T1 remaining limitations (still true): old test passwords are public (section 5); no rate limiting on API routes; offline responder actions are impossible by design; `GET /api/alerts` is public and returns `createdBy`/`createdByName`; `POST /api/alerts` still accepts a caller-supplied `alertId` and `active` (T7); responders can READ all reports but WRITE only their own dashboard (decide later whether reads should be dashboard-scoped); a role change takes effect after the user's next token refresh (rules cannot check revocation, so an old token keeps rules-level access up to 1 h).
+T1 remaining limitations (as recorded at T1; see the update at the end of this paragraph): old test passwords are public (section 5); no rate limiting on API routes; offline responder actions are impossible by design; `GET /api/alerts` is public and returns `createdBy`/`createdByName`; `POST /api/alerts` still accepts a caller-supplied `alertId` and `active` (T7); responders can READ all reports but WRITE only their own dashboard (decide later whether reads should be dashboard-scoped); a role change takes effect after the user's next token refresh (rules cannot check revocation, so an old token keeps rules-level access up to 1 h). *Update 2026-12-30: the published passwords have been changed (owner-confirmed); the old values remain in Git history.*
 
 ## 8. Security decisions and important details
 
@@ -311,17 +320,17 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 - **T2 rollout is finished (owner-confirmed).** The transition risk for reports queued offline by an older bundle (section 13) is historical for any browser that has since synced.
 - The deployed rules/indexes/claims/App Check state/billing plan were never inspected by an agent.
 - `processedBy` of existing/seed documents may still be `on-device`/`cloud` (legacy); mappers tolerate it, and describe it only as "as recorded on the report".
-- Old test-account passwords are in the public Git history (section 5) — accepted, rotation deferred.
+- Old test-account passwords remain in the public Git history (section 5). The owner has changed them (owner-confirmed 2026-12-30), and history is deliberately not rewritten.
 - **T5 resolved** the former mock dashboards: mock `INCIDENTS`/teams/role views, fake stats/activity, optimistic "success" on rejected actions, CSS mock maps and demo timers are gone (section 20). Remaining responder limits are in 20.7 (no roster, no notifications, inert nav/search, no recovery of stale cache on sign-out, summaries deferred, acknowledgement/escalation automation is T6).
 - **T7 resolved** the public `GET /api/alerts` leak of `createdBy`/`createdByName`, the caller-supplied `alertId`/`active`, the missing alert UI and the missing citizen feed (section 22). Still open: no push (M5 deferred), see 22.9.
 - No server-side rate limiting; anonymous report creation is unauthenticated spam-capable beyond the rules' shape checks. **T3 adds App Check for AI Logic only** (enforcement is a console step, 15.8); App Check is deliberately NOT enforced for Firestore/Auth (it would break anonymous SOS and offline writes).
 - **T4 limits:** see 16.5 (session-only failure tracking, no recovery of a write the server rejects after a reload, anonymous sign-in needs one online visit, OSM tiles need a connection, no map download for offline).
-- FCM (deferred, M5 excluded from T7): `requestPushPermission` is never called, no VAPID key in `.env.example`, a single `fcmToken` per user, and the service worker pins Firebase 10.13 compat while the app uses 13.3. T7 changed none of this (guarded by hash pins in `tests/t7/guards.test.ts`).
-- Seed data uses the legacy schema (numeric `confidenceScore`, `on-device`/`cloud`); the script is intentionally unsafe to run on production (T8).
+- FCM (deferred, M5 excluded from T7): `requestPushPermission` is never called, no VAPID key in `.env.example`, a single `fcmToken` per user, and the service worker pins Firebase 10.13 compat while the app uses 13.3. T7 changed none of this (guarded by hash pins in `tests/t7/guards.test.ts`). *(2026-12-30: that worker also fails to start because its config has no `apiKey`; see 24.3.)*
+- Seed data uses the legacy schema (numeric `confidenceScore`, `on-device`/`cloud`); the script is intentionally unsafe to run on production (T8). *(Resolved in T8, section 23.6.)*
 - Docs vs code drift: README/documentation claim Gemini Nano 4, Leaflet, shadcn, Framer Motion, next-pwa, Remote Config (T8). The handoff doc's AI function signatures differ from the code. T3 corrected the setup/App Check/AI text in README and documentation.md only where it was wrong or contradicted the free-tier rule; the broader cleanup remains T8. **Resolved in T8 (section 23.7):** the README/documentation claims about shadcn/ui, Framer Motion, next-pwa, Remote Config, Gemini Nano 4, voice notes, AI summaries and AI processing badges were corrected.
 - **T3 limits to remember:** on-device Gemini Nano accepts only a few Latin-script languages (declared as English here); Bengali/Hindi/any non-Latin text is routed to cloud deterministically. On-device needs desktop Chrome with enough disk/GPU/RAM and a user-gesture download; phones get cloud or manual only. Confidence is model-estimated and uncalibrated. Free-tier quotas for `gemini-3.5-flash-lite` and Google's free-tier data-use terms were not verifiable; assume report text sent to the cloud on the free tier may be used by Google to improve its products (verify) and keep demo data simulated.
 - Cosmetic: `tests/firestore/firestore.rules.test.mjs` and `firebase.rules-test.json` start with a UTF-8 BOM (left as is).
-- The hackathon submission deadline was never verified — the owner should check Devpost.
+- The hackathon submission deadline was never verified — the owner should check Devpost. *(Closed 2026-12-30: hackathon judging has ended.)*
 
 - **T6 limits:** see 21.8 (external scheduler dependence, no real-time guarantee, index required, unverified production behaviour, legacy reports older than 24 h are not deduplicated).
 
@@ -336,6 +345,8 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 5. Smoke test after deploy: anonymous SOS from the landing page; quick-start report; a medic/rescue acknowledge; confirm the stored document has `processedBy: "manual"`, `confidenceScore: null`.
 
 ## 14. Implementation roadmap
+
+> **Historical plan.** T1-T8 are now completed and merged; the current roadmap is section 24.
 
 ### Five-day plan (dependency-ordered; prioritise working end-to-end features over extras)
 - **Day 1 — Security foundation:** T1 security lockdown (done) and T2 canonical schema (done).
@@ -355,7 +366,7 @@ The test file connects to `127.0.0.1:8080` (the port in `firebase.rules-test.jso
 **T5 — Responder actions and dashboards** — *Implemented in a patch (2026-11-28); record in section 20; completed after the owner applies, verifies and merges it. Delivered: real data only, honest loading/empty/error/offline states, server-rejection feedback in every dialog, `limit(100)` with a truncation notice, one shared read-only Leaflet map, truthful labels and derived panels. Deferred by decision: on-demand AI summaries (20.5). NOT done by design: dedupe/filtering of duplicates (T6).*
 **T6 — Process and escalation** — *Completed (merged into `main`, deployed, production cron sweep verified; owner-confirmed 2026-11-29); record in section 21. Delivered: server-side duplicate processing (watermark, lease, transactions, human review), automatic escalation with `escalationLog`, `POST /api/system/sweep`, duplicate review route and UI, grouped queues, real Escalation Watch, dashboard backup trigger, one new index.*
 **T7 — Alerts** — *Completed (merged through PR #10, deployed, production-tested; owner-confirmed); record in section 22. Delivered: shared constants/geo/validation, server plan + allowlist projection + Admin adapter, `POST`/`GET` rewrite and `PATCH /api/alerts/[id]` cancellation, public/private data split (`alerts` vs `alertAudit`), `geoCells`, citizen feed and bell, responder panel and create dialog. M5 (FCM/push) was explicitly excluded and is deferred.*
-**T8 — Offline shell and documentation** — *Implemented in a patch (2026-11-29); record in section 23. Delivered: manifest and icons, fail-safe offline-shell service worker (no new package), `/sw.js` no-cache header, seed script rewritten to the canonical schemas (create-only, development projects only), README/documentation corrections, `DEMO_CHECKLIST.md`, `POST_T8_HANDOFF.md`, new tests. No push, no rules/index/config change.*
+**T8 — Offline shell and documentation** — *Completed and merged (PR #11, `08840e1`); production deployment unconfirmed; record in section 23. Delivered: manifest and icons, fail-safe offline-shell service worker (no new package), `/sw.js` no-cache header, seed script rewritten to the canonical schemas (create-only, development projects only), README/documentation corrections, `DEMO_CHECKLIST.md`, `POST_T8_HANDOFF.md`, new tests. No push, no rules/index/config change.*
 
 ## 15. T3 — Hybrid AI and App Check: what the patch implements
 
@@ -589,7 +600,7 @@ Citizen `/home` now has: a **full free-text report form** with a **Leaflet locat
 
 ### 16.8 Open items and recommended T5 starting points
 - (Historical: T5 delivered the dashboards, map, limit and error handling listed here; summaries were deferred. See section 20.)
-- Owner decisions still open: SOS category routing (D4), Option B provenance (needs a rules change; not needed so far), removing `/ai-check` later, rotating old test passwords.
+- Owner decisions still open: SOS category routing (D4), Option B provenance (needs a rules change; not needed so far), removing `/ai-check` later, rotating old test passwords. *(2026-12-30: password rotation is done.)*
 - Deferred: dedupe/escalation (T6), alerts (T7), PWA shell/seed/docs alignment (T8).
 
 ## 17. Notes for the next agent
@@ -675,7 +686,7 @@ No server-side Gemini exists (no key; none may be added). A summary would run in
 - Report `aiTriageSummary`/`aiTriageLabel`/`reviewedBy`/`priorityConfirmedBy` may exist on legacy documents; only a stored triage summary is displayed (as "Stored triage note").
 
 ### 20.8 Open items and T6 starting points
-T6 (section 21) implemented the items this section deferred (dedupe, automatic escalation, a real Escalation Watch); statements in 20.3-20.7 that say these are "not active" describe T5 only and are superseded by section 21. See `T7_HANDOFF.md`. Owner decisions still open: SOS category routing (D4), Option B provenance, removing `/ai-check`, rotating old test passwords, deployment state of rules/indexes/App Check (never inspected by an agent).
+T6 (section 21) implemented the items this section deferred (dedupe, automatic escalation, a real Escalation Watch); statements in 20.3-20.7 that say these are "not active" describe T5 only and are superseded by section 21. See `T7_HANDOFF.md`. Owner decisions still open: SOS category routing (D4), Option B provenance, removing `/ai-check`, rotating old test passwords, deployment state of rules/indexes/App Check (never inspected by an agent). *(2026-12-30: password rotation is done; FCM planning is in section 24.)*
 
 ## 21. T6 — Process (dedupe), automatic escalation, real Escalation Watch: what the patch implements
 
@@ -776,9 +787,11 @@ Baseline reproduced first: `tsc` clean; 249/249 tests (this time `.env.example` 
 No new environment variable, dependency, rule or index. Apply the patch on a branch, run the checks, merge, redeploy Vercel. Optional smoke test: sign in as a responder (any role), publish an alert with and without a map area, confirm it appears on `/home` for a citizen account, cancel it, confirm it disappears, confirm `alertAudit/{id}` in the Console holds the creator and the cancellation, and confirm the public alert document has no creator fields. Test offline behaviour in desktop Chrome (DevTools offline): previously loaded alerts show with the cached notice; none arrive.
 
 ### 22.11 Open items after T7
-M5 / FCM (needs its own plan: permission flow, VAPID, `pushSubscriptions` or equivalent, service-worker scope, recipient selection from `geoCells`); T8 PWA/service worker (done in T8, section 23); test-account password rotation (D10: untouched); legacy alert cleanup only if real documents prove it necessary.
+M5 / FCM (needs its own plan: permission flow, VAPID, `pushSubscriptions` or equivalent, service-worker scope, recipient selection from `geoCells`); T8 PWA/service worker (done in T8, section 23); test-account password rotation (D10: untouched); legacy alert cleanup only if real documents prove it necessary. *(2026-12-30: password rotation is done; FCM planning is in section 24.)*
 
 ## 23. T8 — Offline shell, seed/docs alignment, demo checklist: what the patch implements
+
+> **Status update (2026-12-30):** T8 was merged through PR #11 (merge commit `08840e1`, 2026-11-29). Production deployment and verification remain unconfirmed. README now links a demo video (the agent has not viewed it), so the "add the video link" item in 23.11 is closed. The text below is the record as written at implementation time.
 
 Implemented 2026-11-29 in `RAPIDAID_T8_IMPLEMENTATION.patch`. Baseline: the owner's supplied `RapidAID-T8-source.zip` (stated to match GitHub `main` at `49c5bbb`; the ZIP has no `.git`, so the commit, PR #10 and the sync were taken from the owner and not verified). The owner approved the plan and eleven decisions before implementation (23.2). Counts as COMPLETED only after the owner applies the patch, runs the checks in 23.11 and merges it. The practical handoff is `POST_T8_HANDOFF.md`.
 
@@ -836,4 +849,90 @@ HTTP checks against `next start` (placeholder env): `/sw.js` 200 with `Cache-Con
 No rules, index, config, dependency, env or credential change. The worker cannot read or store `/api`, auth, Firestore or tile traffic and ignores credentialed requests. Responder pages are never stored. The only new response header is on `/sw.js`. Old browsers without service workers are unaffected. `skipWaiting` is safe because caches are static-only. Cache Components: no `Date.now()` in render, `viewport` export is static. Seeded alerts use the known issuer label "Administrator" (the public projection falls back to "Responder" for unknown labels) and the title prefix `[DEMO]`.
 
 ### 23.11 Owner steps, limitations and open items
-Owner: apply the patch on a branch; run the commands in `POST_T8_HANDOFF.md`/the implementation report; run `DEMO_CHECKLIST.md` section 5 in desktop Chrome against `npm run build` + `npm start`; seed only a development project (none was available to the agent, so no live write test, no emulator run, no browser, no Vercel check was performed); add the real demo-video link to the README after recording; merge and redeploy Vercel (no environment variable, dependency, rule or index change). Not verified by the agent: real-browser install and offline reload, Lighthouse, DevTools cache inspection, the live Firestore response to a duplicate `createDocument` (documented as 409), deployed Vercel header behaviour. Limits: first visit offline impossible, and the first online visit only installs the worker (a page is stored when it is loaded under the worker's control, so each cached page needs one further online load; inherent to service workers, not verified in a real browser); maps blank offline; no push; no rate limiting; old seed documents (`rep-...`, `alert-001`...) are not cleaned up. FCM/push remains future work (own plan; see 23.5).
+Owner: apply the patch on a branch; run the commands in `POST_T8_HANDOFF.md`/the implementation report; run `DEMO_CHECKLIST.md` section 5 in desktop Chrome against `npm run build` + `npm start`; seed only a development project (none was available to the agent, so no live write test, no emulator run, no browser, no Vercel check was performed); add the real demo-video link to the README after recording; merge and redeploy Vercel (no environment variable, dependency, rule or index change). Not verified by the agent: real-browser install and offline reload, Lighthouse, DevTools cache inspection, the live Firestore response to a duplicate `createDocument` (documented as 409), deployed Vercel header behaviour. Limits: first visit offline impossible, and the first online visit only installs the worker (a page is stored when it is loaded under the worker's control, so each cached page needs one further online load; inherent to service workers, not verified in a real browser); maps blank offline; no push; no rate limiting; old seed documents (`rep-...`, `alert-001`...) are not cleaned up. FCM/push remains future work (own plan; see 23.5). *(2026-12-30: T8 is merged and the README video link exists. The browser and deployment checks remain unconfirmed.)*
+
+## 24. FCM phase: approved plan and records
+
+### 24.1 Approved decisions (owner, 2026-12-30)
+1. Firebase Installation IDs (FIDs) only. No legacy registration-token APIs (`getToken`, `deleteToken`, `token` targets).
+2. Push for `warning` and `critical` only; `info` stays feed-only. Region-label-only alerts stay feed-only.
+3. Coordinates rounded to 0.01 degrees; strict `isWithinAlert`; no extra radius tolerance.
+4. 60-day device staleness limit; 5 devices per user; 2,000 recipients per alert with truncation reported honestly; a location older than 30 days shows an update reminder and is not excluded for that reason.
+5. Audience: citizens, medical, rescue and admin, each on their existing page or dashboard.
+6. No cancellation push in v1; the feed must reflect cancellations.
+7. App Check protects the subscription endpoint if the production App Check configuration is confirmed working. Existing enforcement is never weakened.
+8. Three iterations: FCM-0 (security and documentation), FCM-1 (subscription, permission UX, service worker), FCM-2 (targeting and sending).
+
+Every iteration delivers the patch and the updated Markdown files, keeps earlier records, and claims no check that was not performed. Spark and Vercel Hobby only.
+
+### 24.2 FCM-0 record (2026-12-30)
+**Baseline:** GitHub `main` at `7ac1d9107ce0499af44ab34e4aa3f58626d1e913`. A first patch (`RAPIDAID_FCM0.patch`) failed on the owner's checkout, which was still at `08840e1` and had not yet fetched the newer commits.
+
+**Files:** `documentation.md` (published test passwords removed; offline claims corrected), `README.md` (offline and demo-video wording corrected), `DEMO_CHECKLIST.md` (post-hackathon wording), `POST_T8_HANDOFF.md` (status, video, password and deadline items), this file. No source, test, configuration, rule, index or dependency change.
+
+**Confirmed facts:** the owner changed the four test-account passwords (owner-confirmed; not tested by the agent). PR #11 is merged with merge commit `08840e1` (also read from the public GitHub API). T8 production deployment and verification are unconfirmed.
+
+**Limitations:** the old passwords remain in Git history (not rewritten, by instruction). Account activity during the exposure was not audited by the agent. The README video was not viewed.
+
+### 24.3 FID registration and service-worker investigation (2026-12-30)
+**SDK source (`@firebase/messaging` 0.13.3, from `firebase` 13.3.0):**
+- `RegisterOptions.serviceWorkerRegistration` exists and `register()` uses a supplied registration.
+- Without one, `register()` itself registers `/firebase-messaging-sw.js` at `/firebase-cloud-messaging-push-scope` (no trailing slash) and waits for it to be active. It never looks up or touches the `/` registration.
+- The SDK's FID-change handler calls `register()` with no options. After a reload this falls back to the default script URL (and, from the code, the default VAPID key if none was set in that page session).
+- `register()` requests permission itself if it is `default`.
+- `unregister()` deletes the server-side registration but does not remove the browser push subscription.
+- `getRegistration(scopeURL)` returns the closest matching registration, not only an exact one.
+
+**Browser probe** (headless Chromium 141, `localhost`, real `public/sw.js` and `offline.html`, SDK 13.3.0, compat 13.3.0 test worker). Simulated: the push service (`pushManager`), `Notification.permission`, `showNotification`, and the Google Installations and FCM Registration endpoints.
+
+| Check | Result |
+|---|---|
+| `register()` with no registration supplied | `/` keeps `sw.js`; FCM worker added at push scope; page still controlled by `sw.js` |
+| `register()` with a supplied registration at push scope | Accepted |
+| Synthetic push, visible tab controlled by `sw.js` | Page `onMessage` receives it; worker does not call `showNotification` |
+| Synthetic push, no app tab | Worker background handler calls `showNotification` |
+| Server stopped, both workers present | `/home` served by the shell; `/dashboard` shows the offline page |
+| `getRegistration(pushScope)` with no FCM worker | Returns the `/` registration (unregistering it blindly would remove the shell) |
+| Unregister only the FCM worker | `/` unaffected |
+| `register()` again within 7 days after that | Resolves, but creates no push subscription and makes no backend call (silent failure) |
+| `unregister()` then `register()` | New subscription and backend call |
+| Old helper call `register("/firebase-messaging-sw.js")` (no scope) | New script waits, then **replaces `sw.js`** once all tabs close |
+| Worker registered with a query string, then SDK `register()` | SDK replaces it with the query-less script |
+| Existing `firebase-messaging-sw.js` (compat 13.3.0 swapped in) | Fails to start: missing `apiKey` |
+
+**Not verified:** real push delivery, the real permission prompt and notification display, notification clicks, Firefox, Safari/iOS, Android, production.
+
+### 24.4 Technical decision
+The separate-scope architecture is supported. Keep `sw.js` unchanged at `/`. Let the SDK register the FCM worker at its default URL and scope. A combined worker is not needed.
+
+### 24.5 Revised FCM-1 architecture (awaiting owner approval)
+**Registration**
+- Call `register(messaging, { vapidKey })` with no `serviceWorkerRegistration`. Never register either path by hand.
+- Set `onRegistered` before calling it. Call it only from an explicit click, or on app open when the person has opted in and permission is already `granted`.
+- Before an automatic call, find the FCM registration by **exact** scope and check for a push subscription. If it is missing: `unregister()` (errors caught), then `register()`.
+
+**Worker**
+- Served at `/firebase-messaging-sw.js` with **no query string**. Public Firebase config is put into the script by a static route handler (`app/firebase-messaging-sw.js/route.ts`), replacing the file in `public/`, with a `no-cache` header. To verify in the build under Cache Components.
+- Compat scripts matching the installed SDK are committed under `public/vendor/`, with a test that compares them byte-for-byte with `node_modules`. No CDN, no build step, no new dependency.
+- Data-only messages. The background handler returns the `showNotification` promise. The server sends a destination key (`home`, `medical` or `rescue`; `home` for admin) taken from the verified role stored with the subscription; the worker maps it to a fixed path. No URL comes from the payload; no payload logging.
+
+**Isolation**
+- Remove the load-time `getMessaging()` call from `lib/firebase/config.ts`; messaging code is loaded lazily and only when needed.
+- Teardown of the FCM worker uses browser APIs only (no lazy chunk), acts only on an exact scope match, and never blocks sign-out.
+- App-wide foreground listener for opted-in browsers.
+
+**Subscription, permission and roles**
+- `pushSubscriptions/{sha256(FID)}`, server-only, written through `POST`/`DELETE /api/push/subscription` with verified ID token, App Check (if confirmed, 24.1 item 7), strict validation, rounding and the 5-device cap. Unsubscribe on sign-out and on account change.
+- Opt-in card on `/home` (anonymous, victim), `/dashboard` (medical) and `/rescue` (rescue); admin uses whichever of these pages they are on.
+- `users.fcmToken` removed from client-updatable fields in `firestore.rules`; existing data untouched. No index change.
+- T7/T8 guard tests (hash pins, "no push" assertions, public script list, dependency and env checks) are replaced deliberately with new guards.
+- The notification card stays hidden unless `NEXT_PUBLIC_FIREBASE_VAPID_KEY` is set; set it outside production until FCM-2.
+
+**Owner steps for FCM-1:** generate the Web Push key pair; confirm the FCM Registration and Firebase Installations APIs are allowed; confirm whether production App Check works; deploy rules; test on real devices, preferably against a separate development project.
+
+### 24.6 FCM-0 verification
+Run by the agent on a clone of the repository:
+- The patch passes `git apply --check` and applies on `7ac1d91`, including a CRLF checkout (`core.autocrlf=true`).
+- `tsx --test tests/t8/docs-drift.test.ts`: all tests pass.
+- No test-account password remains in any tracked file.
+- Not run for this patch, because only Markdown changed: the rest of the test suite, TypeScript, the build, the rules emulator. No live Firebase, Vercel or device check.
